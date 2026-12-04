@@ -14,13 +14,13 @@ import type {
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { Page } from '@vben/common-ui';
 import {
-  Alert, Button, Empty, Form, Input, message, Modal, Progress, Select,
+  Alert, Button, CheckboxGroup, Empty, Form, Input, message, Modal, Progress, Select,
   Space, Spin, TabPane, Tabs, Tag,
 } from 'ant-design-vue';
 import {
   prospectusArchive, prospectusCreate, prospectusDetail, prospectusDownloadMaterial,
   prospectusHistory, prospectusHistoricalDraft,
-  prospectusEdit, prospectusExport, prospectusGenerate, prospectusModel,
+  prospectusEdit, prospectusExport, prospectusFinancialData, prospectusGenerate, prospectusModel,
   prospectusModels, prospectusProjects, prospectusRetry, prospectusReview, prospectusReviewAll, prospectusSkills, prospectusUpload,
 } from '#/api/business/prospectus';
 import { downloadByData } from '#/utils/file/download';
@@ -40,9 +40,18 @@ const rewriteOpen = ref(false);
 const rewriteIds = ref<string[]>([]);
 const skills = ref<ProspectusSkillChoice[]>([]);
 const selectedSkill = ref('default');
+const chapterOptions = [
+  { value: '二', label: '第二章 · 发行人相关风险' },
+  { value: '五', label: '第五章 · 发行人主营业务' },
+  { value: '六', label: '第六章 · 发行人主要财务状况' },
+  { value: '七', label: '第七章 · 直接债务融资工具发行及偿还' },
+];
+const selectedChapters = ref<string[]>([]);
 const hasDefaultDraft = computed(() =>
   detail.value?.project.hasDraft && detail.value.chapters.some((chapter) => !chapter.id.startsWith('skill-')));
-const skillOptions = computed(() => skills.value.map((skill) => ({
+const skillOptions = computed(() => !hasTemplate.value
+  ? [{ label: '按本期底稿首次撰写', value: 'materials' }]
+  : skills.value.map((skill) => ({
   label: `${skill.id === 'default' ? '投行撰写 · 四处重点' : skill.name}（v${skill.version}）`,
   value: skill.id,
 })));
@@ -56,7 +65,8 @@ const running = computed(() => detail.value?.job.state === 'RUNNING');
 const hasTemplate = computed(() => detail.value?.materials.some((item) => item.kind === 'TEMPLATE'));
 const ready = computed(() => {
   const current = detail.value;
-  if (!current || !current.materials.every((item) => item.state === 'READY')) return false;
+  if (!current || !current.materials.every((item) => item.state === 'READY')
+    || !current.materials.some((item) => item.kind === 'SOURCE')) return false;
   return hasTemplate.value
     ? current.chapters.length > 0
     : current.materials.some((item) => item.kind === 'SOURCE');
@@ -276,7 +286,8 @@ async function askGenerate() {
   }
   if (!hasTemplate.value) {
     selectedSkill.value = 'materials';
-    await startGeneration([]);
+    selectedChapters.value = chapterOptions.map((item) => item.value);
+    rewriteOpen.value = true;
     return;
   }
   await run(async () => {
@@ -284,6 +295,7 @@ async function askGenerate() {
     selectedSkill.value = skills.value.find((item) => item.id === 'latest')?.id
       ?? skills.value.find((item) => item.id === 'renewal')?.id
       ?? 'default';
+    selectedChapters.value = chapterOptions.map((item) => item.value);
     rewriteIds.value = rewriteChoices.value.some((item) => item.value === chapterId.value) ? [chapterId.value] : [];
     rewriteOpen.value = true;
   });
@@ -294,15 +306,31 @@ async function startGeneration(chapters: string[], resume = false) {
   if (id == null) return;
   const skillId = resume ? undefined : selectedSkill.value;
   const useDefault = skillId === 'default';
+  const selectByNumber = skillId === 'latest' || skillId === 'materials';
+  if (selectByNumber && !selectedChapters.value.length) {
+    message.warning('请选择至少一个撰写章节');
+    return;
+  }
   if (useDefault && hasDefaultDraft.value && !chapters.length) {
     message.warning('请选择至少一个要重写的章节');
     return;
   }
   await run(async () => {
-    await prospectusGenerate(id, useDefault && hasDefaultDraft.value ? chapters : [], resume, skillId);
+    const target = selectByNumber ? selectedChapters.value : useDefault && hasDefaultDraft.value ? chapters : [];
+    await prospectusGenerate(id, target, resume, skillId);
     rewriteOpen.value = false;
     await refresh();
     message.success(resume ? '已继续撰写剩余章节' : '已提交撰写任务');
+  });
+}
+
+async function downloadFinancialData() {
+  const project = detail.value?.project;
+  if (!project) return;
+  await run(async () => {
+    const data = await prospectusFinancialData(project.id);
+    const json = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+    downloadByData(json, `${project.id}-财务底稿取数.json`);
   });
 }
 
@@ -509,10 +537,11 @@ onUnmounted(() => {
             </template>
             <TabPane key="materials" tab="项目材料">
               <div class="section-heading materials-heading">
-                <div><h2>项目材料</h2><p>上传本期财报及其他底稿即可生成第二章和第五章。上期 DOCX 可选，用于按模板撰写。</p></div>
+                <div><h2>项目材料</h2><p>上传本期底稿即可按章撰写。可额外上传上期 DOCX，用于沿用原有排版。</p></div>
                 <Space wrap>
                   <Button :disabled="running || busy || hasTemplate" @click="templateUpload?.click()">上传上期说明书（可选）</Button>
                   <Button type="primary" :disabled="running || busy" @click="sourceUpload?.click()">上传本期材料</Button>
+                  <Button :disabled="!ready || busy" @click="downloadFinancialData">下载财务取数 JSON</Button>
                 </Space>
                 <input ref="templateUpload" type="file" accept=".docx" hidden @change="upload($event, 'TEMPLATE')" />
                 <input ref="sourceUpload" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" multiple hidden @change="upload($event, 'SOURCE')" />
@@ -540,7 +569,7 @@ onUnmounted(() => {
               </div>
             </TabPane>
             <TabPane key="draft" tab="草稿与审核">
-              <Empty v-if="!detail.project.hasDraft" description="上传模板和材料后，点击「生成重点章节初稿」" />
+              <Empty v-if="!detail.project.hasDraft" description="上传本期材料后，选择章节并开始撰写" />
               <div v-else class="editor-grid">
                 <aside aria-label="草稿章节">
                   <div class="editor-nav-head">章节 <span>{{ reviewedCount }} / {{ detail.chapters.length }} 已审核</span></div>
@@ -633,10 +662,10 @@ onUnmounted(() => {
           <Select v-if="hasDefaultDraft" v-model:value="rewriteIds" mode="multiple" :options="rewriteChoices"
             placeholder="选择要重写的章节" class="rewrite-select" />
         </template>
-        <p v-else-if="selectedSkill === 'latest'" class="rewrite-note">
-          按最新投行撰写 Skill 更新第二章风险提示、第五章主营业务、第六章财务状况和第七章债券偿还披露。
-          其他章节沿用现有稿件或模板，生成完成后可导出 Word。
-        </p>
+        <template v-else-if="selectedSkill === 'latest' || selectedSkill === 'materials'">
+          <p class="rewrite-note">默认四章都写，可取消勾选，只撰写需要的章节。</p>
+          <CheckboxGroup v-model:value="selectedChapters" :options="chapterOptions" aria-label="选择撰写章节" />
+        </template>
         <p v-else-if="selectedSkill === 'renewal'" class="rewrite-note">
           处理从封面到附录的全文。2025 年发行，财务数据使用 2023、2024 年度，缺少本期依据的内容保留原模板。
         </p>

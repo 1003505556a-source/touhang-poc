@@ -60,6 +60,11 @@ public class ProspectusController {
         return R.ok(service.detail(id));
     }
 
+    @GetMapping("/projects/{id}/financial-data")
+    public R<com.fasterxml.jackson.databind.JsonNode> financialData(@PathVariable long id) {
+        return R.ok(service.financialData(id));
+    }
+
     @PutMapping("/projects/{id}/model")
     public R<Void> model(@PathVariable long id, @RequestBody ChangeModel input) {
         service.changeModel(id, input);

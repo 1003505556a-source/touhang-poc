@@ -23,6 +23,7 @@ public class ProspectusClientController {
     private final ProspectusService service;
 
     public record Create(String request) {}
+    public record Generate(List<String> chapters) {}
 
     @GetMapping("/projects")
     public R<List<ProspectusService.Summary>> list() {
@@ -60,8 +61,8 @@ public class ProspectusClientController {
     }
 
     @PostMapping("/projects/{id}/generate")
-    public R<Void> generate(@PathVariable long id) {
-        service.generateClient(id);
+    public R<Void> generate(@PathVariable long id, @RequestBody(required = false) Generate input) {
+        service.generateClient(id, input == null ? List.of() : input.chapters());
         return R.ok();
     }
 
@@ -69,7 +70,7 @@ public class ProspectusClientController {
     public ResponseEntity<byte[]> download(@PathVariable long id) throws IOException {
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                .filename("定向募集说明书-第二章与第五章.docx", StandardCharsets.UTF_8).build().toString())
+                .filename("定向募集说明书.docx", StandardCharsets.UTF_8).build().toString())
             .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
             .body(service.exportClient(id));
     }

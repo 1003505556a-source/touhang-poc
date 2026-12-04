@@ -1,0 +1,4 @@
+interface:
+  display_name: "债券募集说明书第六章撰写"
+  short_description: "根据上期募集说明书与最新财务底稿完整生成并校验发行人主要财务状况章节"
+  default_prompt: "使用 $draft-cn-bond-chapter-six 根据上期募集说明书和本期底稿撰写并校验最新第六章。"

@@ -64,6 +64,11 @@ const gridOptions: VxeGridProps = {
   keepSource: true,
   pagerConfig: {},
   proxyConfig: {
+    response: {
+      list: 'rows',
+      result: 'rows',
+      total: 'total',
+    },
     ajax: {
       query: async ({ page }, formValues = {}) => {
         return await modelList({
@@ -186,6 +191,6 @@ function handleDownloadExcel() {
         </Space>
       </template>
     </BasicTable>
-    <ModelModal @reload="tableApi.query()" />
+    <ModelModal @reload="tableApi.reload()" />
   </Page>
 </template>

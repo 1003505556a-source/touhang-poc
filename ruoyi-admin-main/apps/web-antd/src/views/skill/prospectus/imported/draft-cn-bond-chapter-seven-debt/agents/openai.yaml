@@ -1,0 +1,4 @@
+interface:
+  display_name: "债券募集说明书第七章撰写"
+  short_description: "根据历史说明书和最新底稿生成并校验境内外债券发行偿还披露"
+  default_prompt: "使用 $draft-cn-bond-chapter-seven-debt 根据旧募集说明书与最新底稿生成并校验企业资信状况中的债券发行及偿还情况。"

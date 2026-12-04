@@ -59,8 +59,12 @@ export async function uploadProspectus(id: Id, file: File) {
   body.append('file', file, file.name);
   return unwrap<Id>(await request(target(id) + '/materials', { method: 'POST', body }));
 }
-export const generateProspectus = async (id: Id) => unwrap<void>(
-  await request(target(id) + '/generate', { method: 'POST' }),
+export const generateProspectus = async (id: Id, chapters: string[]) => unwrap<void>(
+  await request(target(id) + '/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chapters }),
+  }),
 );
 export const retryProspectusMaterial = async (id: Id, material: Id) => unwrap<void>(
   await request(target(id) + '/materials' + target(material) + '/retry', { method: 'POST' }),
@@ -77,9 +81,13 @@ export async function downloadProspectus(id: Id, name: string) {
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${name.replace(/[<>:"/\\|?*]/g, '').replace(/定向募集说明书$/, '') || '定向募集说明书'}-第二章与第五章.docx`;
+  link.download = `${name.replace(/[<>:"/\\|?*]/g, '').replace(/定向募集说明书$/, '') || '发行人'}-定向募集说明书.docx`;
   document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    // Keep the file available while the browser's save dialog is open.
+    setTimeout(() => URL.revokeObjectURL(url), 5 * 60_000);
+  }
 }

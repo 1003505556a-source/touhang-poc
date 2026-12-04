@@ -102,6 +102,9 @@ export interface ProspectusSkillChoice {
 export const prospectusSkills = () =>
   requestClient.get<ProspectusSkillChoice[]>(root + '/skills');
 
+export const prospectusFinancialData = (id: Id) =>
+  requestClient.get<Record<string, unknown>>(projects + '/' + id + '/financial-data');
+
 export const prospectusGenerate = (id: Id, chapters: string[], resume = false, skillId?: string) =>
   requestClient.post(projects + '/' + id + '/generate', { chapters, resume, skillId });
 

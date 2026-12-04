@@ -145,7 +145,7 @@ public class ProspectusDocuments {
             }
             if ("backfill".equals(skillId) || ProspectusImportedSkills.LATEST.equals(skillId)) {
                 List<Chapter> focus = ProspectusScope.focus(fullChapters(body));
-                if (focus.size() != ProspectusScope.NUMBERS.size()) {
+                if ("backfill".equals(skillId) && focus.size() != ProspectusScope.NUMBERS.size()) {
                     throw new ServiceException("模板未找到第二、五、六、七章的四处重点字段回填范围");
                 }
                 return focus.stream().map(chapter -> new Chapter(
@@ -209,6 +209,12 @@ public class ProspectusDocuments {
         String title = null;
         List<Block> blocks = new ArrayList<>();
         boolean notice = "notice".equals(skillId);
+        String number = switch (skillId) {
+            case "chapter-5" -> "[五5]";
+            case "chapter-6" -> "[六6]";
+            case "chapter-7" -> "[七7]";
+            default -> "[二2]";
+        };
         for (int i = 0; i < body.size(); i++) {
             if (!(body.get(i) instanceof XWPFParagraph paragraph)) {
                 if (title != null && body.get(i) instanceof XWPFTable table) {
@@ -219,7 +225,7 @@ public class ProspectusDocuments {
             String line = paragraph.getText().strip();
             boolean top = CHAPTER.matcher(line).matches();
             if (title == null) {
-                if (notice ? line.equals("重要提示") : line.matches("^第\\s*[二2]\\s*章.*")) title = line;
+                if (notice ? line.equals("重要提示") : line.matches("^第\\s*" + number + "\\s*章.*")) title = line;
             } else if (top) {
                 break;
             } else if (!line.isBlank() && (paragraph.getStyle() == null || !paragraph.getStyle().toUpperCase(Locale.ROOT).startsWith("TOC"))) {
@@ -241,9 +247,13 @@ public class ProspectusDocuments {
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             List<IBodyElement> body = doc.getBodyElements();
             var projectTables = new java.util.HashSet<Integer>();
+            var currentDetailTables = new java.util.HashSet<Integer>();
             Map<Integer, String> tableNotices = new HashMap<>();
             Map<Integer, String> paragraphs = new HashMap<>();
             Map<Integer, List<List<String>>> tables = new HashMap<>();
+            Map<Integer, String> statementReviewNotes = new java.util.TreeMap<>(java.util.Comparator.reverseOrder());
+            var omitted = new java.util.TreeSet<Integer>(java.util.Comparator.reverseOrder());
+            var expanded = new java.util.HashSet<Integer>();
             Map<String, Chapter> originals = new HashMap<>();
             outline.forEach(chapter -> originals.put(chapter.id(), chapter));
             for (Chapter chapter : draft) {
@@ -265,6 +275,12 @@ public class ProspectusDocuments {
                 if (original == null) throw new ServiceException("稿件章节无法定位到原模板");
                 Map<String, Block> before = new HashMap<>();
                 original.blocks().forEach(block -> before.put(block.id(), block));
+                if (List.of("六", "七").contains(ProspectusScope.number(chapter))) {
+                    for (String blockId : chapter.omittedBlockIds()) {
+                        if (!before.containsKey(blockId)) throw new ServiceException("跳过的块无法定位到原模板");
+                        omitted.add(Integer.parseInt(blockId.substring(blockId.lastIndexOf('-') + 1)));
+                    }
+                }
                 for (Block block : chapter.blocks()) {
                     Block old = before.get(block.id());
                     if (old == null) throw new ServiceException("稿件与原模板定位不一致");
@@ -272,18 +288,36 @@ public class ProspectusDocuments {
                     if (block.table() && !block.rows().equals(old.rows())) {
                         tables.put(position, block.rows());
                         if (id.startsWith(RENEWAL_PREFIX) && isResizableDisclosureTable(body, position)) projectTables.add(position);
+                        if ("六".equals(ProspectusScope.number(chapter)) && ProspectusChapterSix.scopeResult(block)) projectTables.add(position);
+                        if ("六".equals(ProspectusScope.number(chapter)) && ProspectusChapterSix.detailResult(block)) currentDetailTables.add(position);
+                        if ("七".equals(ProspectusScope.number(chapter)) && ProspectusChapterSeven.structured(block)) currentDetailTables.add(position);
+                        if ("六".equals(ProspectusScope.number(chapter)) && !old.rows().isEmpty() && !block.rows().isEmpty()
+                            && old.rows().get(0).size() == 3 && block.rows().get(0).size() == 4) expanded.add(position);
                     }
                     boolean disclosureNotice = block.note() != null && (block.note().startsWith(ProspectusAudit.MARK)
                         || block.note().startsWith(ProspectusAudit.HISTORICAL));
                     if (block.table() && disclosureNotice) tableNotices.put(position, block.note());
-                    if (!block.table() && (!block.heading() || disclosureNotice)
+                    if (block.table() && block.missing() && block.note() != null
+                        && (ProspectusChapterSix.structured(block) || ProspectusChapterSeven.structured(block))) {
+                        statementReviewNotes.put(position, block.note());
+                    }
+                    if (!block.table() && (!block.heading() || disclosureNotice || ProspectusChapterSix.detailResult(block))
                         && (!block.text().equals(old.text()) || block.missing())) {
                         paragraphs.put(position, exportText(block.text(), block));
                     }
                 }
             }
             paragraphs.forEach((position, text) -> replaceDisclosureText((XWPFParagraph) body.get(position), text));
-            tables.forEach((position, rows) -> replaceRows((XWPFTable) body.get(position), rows, projectTables.contains(position)));
+            tables.forEach((position, rows) -> {
+                var table = (XWPFTable) body.get(position);
+                if (expanded.contains(position)) addStatementColumn(table);
+                if (currentDetailTables.contains(position)) {
+                    if (table.getRows().size() > 1 && table.getRow(0).getTableCells().size() == 1
+                        && rows.get(0).size() > 1) table.removeRow(0);
+                    for (int i = table.getRows().size() - 1; i >= rows.size(); i--) table.removeRow(i);
+                }
+                replaceRows(table, rows, projectTables.contains(position) || currentDetailTables.contains(position));
+            });
             tableNotices.forEach((position, note) -> {
                 var table = (XWPFTable) body.get(position);
                 var run = table.getRow(0).getCell(0).getParagraphs().get(0).createRun();
@@ -300,8 +334,63 @@ public class ProspectusDocuments {
                 }));
             }
             if (!full.isEmpty()) doc.enforceUpdateFields();
+            var changedPositions = new java.util.TreeSet<Integer>(java.util.Comparator.reverseOrder());
+            changedPositions.addAll(omitted);
+            changedPositions.addAll(statementReviewNotes.keySet());
+            for (int position : changedPositions) {
+                if (omitted.contains(position)) {
+                    doc.removeBodyElement(position);
+                } else {
+                    var table = (XWPFTable) body.get(position);
+                    try (var cursor = table.getCTTbl().newCursor()) {
+                        var notice = doc.insertNewParagraph(cursor);
+                        notice.getCTP().addNewPPr();
+                        notice.setKeepNext(true);
+                        var run = notice.createRun();
+                        run.setColor("9C3B12");
+                        run.setFontSize(9);
+                        run.setText("工作稿取数提示：" + statementReviewNotes.get(position));
+                    }
+                }
+            }
             doc.write(output);
             return output.toByteArray();
+        }
+    }
+
+    private void addStatementColumn(XWPFTable table) {
+        var grid = table.getCTTbl().getTblGrid();
+        int[] widths = null;
+        if (grid != null && grid.sizeOfGridColArray() == 3) {
+            var original = grid.getGridColList().stream()
+                .map(col -> col.isSetW() ? col.getW().toString() : "")
+                .filter(width -> width.matches("[1-9]\\d{0,5}"))
+                .mapToInt(Integer::parseInt).toArray();
+            grid.addNewGridCol().set(grid.getGridColArray(2));
+            if (original.length == 3) {
+                int total = original[0] + original[1] + original[2];
+                int label = Math.min(original[0], total * 36 / 100);
+                int amount = (total - label) / 3;
+                widths = new int[]{label, amount, amount, total - label - 2 * amount};
+                for (int c = 0; c < widths.length; c++) grid.getGridColArray(c).setW(java.math.BigInteger.valueOf(widths[c]));
+            }
+        }
+        for (var row : table.getRows()) {
+            if (row.getTableCells().size() != 3) throw new ServiceException("主表含合并列，无法自动加入最近一期");
+            var previous = row.getCell(2);
+            var extra = row.addNewTableCell();
+            if (previous.getCTTc().isSetTcPr()) {
+                extra.getCTTc().setTcPr(previous.getCTTc().getTcPr());
+            }
+            if (widths != null) {
+                for (int c = 0; c < widths.length; c++) row.getCell(c).setWidth(Integer.toString(widths[c]));
+            }
+            var source = previous.getParagraphs().get(0);
+            var target = extra.getParagraphs().get(0);
+            if (source.getCTP().isSetPPr()) target.getCTP().setPPr(source.getCTP().getPPr());
+            if (!source.getRuns().isEmpty() && source.getRuns().get(0).getCTR().isSetRPr()) {
+                target.createRun().getCTR().setRPr(source.getRuns().get(0).getCTR().getRPr());
+            }
         }
     }
 
@@ -395,6 +484,11 @@ public class ProspectusDocuments {
         int originalSize = table.getRows().size();
         if (originalSize == 0 || rows.isEmpty()) throw new ServiceException("项目表缺少表格行");
         if (originalSize != rows.size() && !projectTable) throw new ServiceException("稿件表格行数与原模板不符");
+        if (rows.size() == 1) {
+            replaceRow(table.getRow(0), rows.get(0));
+            for (int r = originalSize - 1; r > 0; r--) table.removeRow(r);
+            return;
+        }
         int last = originalSize - 1;
         int kept = Math.min(last, rows.size() - 1);
         for (int r = 0; r < kept; r++) replaceRow(table.getRow(r), rows.get(r));

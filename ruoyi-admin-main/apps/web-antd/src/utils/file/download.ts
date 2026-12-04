@@ -188,7 +188,9 @@ export function downloadByData(
   bom?: BlobPart,
 ) {
   const blobData = bom === undefined ? [data] : [bom, data];
-  const blob = new Blob(blobData, { type: mime || 'application/octet-stream' });
+  const blob = bom === undefined && mime === undefined && data instanceof Blob
+    ? data
+    : new Blob(blobData, { type: mime || 'application/octet-stream' });
 
   const blobURL = window.URL.createObjectURL(blob);
   const tempLink = document.createElement('a');
@@ -199,9 +201,13 @@ export function downloadByData(
     tempLink.setAttribute('target', '_blank');
   }
   document.body.append(tempLink);
-  tempLink.click();
-  tempLink.remove();
-  window.URL.revokeObjectURL(blobURL);
+  try {
+    tempLink.click();
+  } finally {
+    tempLink.remove();
+    // The save dialog can remain open while the browser has yet to read the Blob.
+    window.setTimeout(() => window.URL.revokeObjectURL(blobURL), 5 * 60_000);
+  }
 }
 
 export function openWindow(

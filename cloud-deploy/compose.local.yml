@@ -1,12 +1,28 @@
 # Apply after docker-compose.yml. !override requires Docker Compose 2.24.4+.
 services:
+  mysql:
+    image: mysql:8.0.33
+    environment:
+      MINIO_PUBLIC_URL: http://127.0.0.1:19000
   backend:
+    cpus: 1.5
+    mem_limit: 2560m
+    environment:
+      JAVA_OPTS: '-Xms256m -Xmx1536m -XX:ActiveProcessorCount=2'
+      PROSPECTUS_CHAPTER_WORKERS: '1'
+      PROSPECTUS_MATERIAL_WORKERS: '1'
     ports: !override
       - '127.0.0.1:6039:6039'
   admin-web:
+    cpus: 0.5
+    command: ["sh", "/docker-entrypoint.sh"]
+    volumes:
+      - ../ruoyi-admin-main/apps/web-antd/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+      - ../ruoyi-admin-main/apps/web-antd/nginx.conf:/etc/nginx/nginx.conf.template:ro
     ports: !override
       - '127.0.0.1:5666:5666'
   user-web:
+    cpus: 0.5
     ports: !override
       - '127.0.0.1:5137:5137'
   minio:
@@ -16,11 +32,15 @@ services:
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/minio/health/ready"]
     ports: !override
-      - '127.0.0.1:9000:9000'
-      - '127.0.0.1:9090:9090'
+      - '127.0.0.1:19000:9000'
+      - '127.0.0.1:19090:9090'
     volumes:
       - local-minio-data:/data
   financial-agent:
+    cpus: 1.0
+    mem_limit: 1536m
+    environment:
+      PROSPECTUS_OCR_WORKERS: '1'
     volumes:
       - local-financial-agent-data:/app/data
   prospectus-preview:

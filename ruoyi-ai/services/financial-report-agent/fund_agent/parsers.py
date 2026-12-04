@@ -17,7 +17,7 @@ from .domain import DocumentPage, ParsedDocument
 from .vision import PDFVisionAnalyzer
 
 
-_OCR_WORKERS = min(4, os.cpu_count() or 1)
+_OCR_WORKERS = min(4, os.cpu_count() or 1, max(1, int(os.environ.get("PROSPECTUS_OCR_WORKERS", "4"))))
 _OCR_SLOTS = BoundedSemaphore(_OCR_WORKERS)
 _OCR_DPI = 160
 

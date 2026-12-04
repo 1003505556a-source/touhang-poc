@@ -9,6 +9,8 @@ import {
 
 const visible = ref(false);
 const instruction = ref('');
+const chapterNumbers = ['二', '五', '六', '七'];
+const selectedChapters = ref([...chapterNumbers]);
 const pending = ref<File[]>([]);
 const detail = ref<ProspectusDetail>();
 const projects = ref<ProspectusProject[]>([]);
@@ -98,6 +100,7 @@ function reset() {
   detail.value = undefined;
   pending.value = [];
   instruction.value = '';
+  selectedChapters.value = [...chapterNumbers];
   autoGenerate.value = false;
   failure.value = '';
 }
@@ -123,11 +126,11 @@ async function selectProject(id: Id) {
 }
 
 async function regenerate() {
-  if (!activeId.value || working.value || running.value || !ready.value) return;
+  if (!activeId.value || working.value || running.value || !ready.value || !selectedChapters.value.length) return;
   working.value = true;
   failure.value = '';
   try {
-    await generateProspectus(activeId.value);
+    await generateProspectus(activeId.value, selectedChapters.value);
     await poll();
   } catch (error) {
     failure.value = message(error);
@@ -204,7 +207,11 @@ defineExpose({ open });
   <el-dialog v-model="visible" title="生成募集说明书" width="min(680px, 94vw)" append-to-body
     :close-on-click-modal="false" :close-on-press-escape="!working" :show-close="!working">
     <div class="prospectus-draft" v-loading="loading">
-      <p>上传财务报表、审计附注、发行条款或其他底稿，生成第二章「风险提示及说明」和第五章「发行人基本情况」。</p>
+      <p>上传本期底稿，选择要撰写的章节。</p>
+      <el-checkbox-group v-model="selectedChapters" aria-label="撰写章节"
+        :disabled="working || running || autoGenerate">
+        <el-checkbox v-for="chapter in chapterNumbers" :key="chapter" :value="chapter">第{{ chapter }}章</el-checkbox>
+      </el-checkbox-group>
       <div class="project-selector" v-if="projects.length">
         <el-select :model-value="activeId" placeholder="打开已有撰写任务" aria-label="已有撰写任务"
           :disabled="working || autoGenerate || loading" @change="selectProject">
@@ -243,9 +250,9 @@ defineExpose({ open });
     </div>
     <template #footer>
       <el-button @click="visible = false" :disabled="working">关闭</el-button>
-      <el-button v-if="pending.length" type="primary" :loading="working" :disabled="running || autoGenerate" @click="submitFiles">上传并生成</el-button>
-      <el-button v-else-if="ready && !running && !autoGenerate && (detail?.job.state === 'FAILED' || !detail?.project.hasDraft)"
-        type="primary" :loading="working" @click="regenerate">生成 Word</el-button>
+      <el-button v-if="pending.length" type="primary" :loading="working" :disabled="running || autoGenerate || !selectedChapters.length" @click="submitFiles">上传并生成</el-button>
+      <el-button v-else-if="ready && !running && !autoGenerate"
+        type="primary" :loading="working" :disabled="!selectedChapters.length" @click="regenerate">生成 Word</el-button>
       <el-button v-if="detail?.project.hasDraft" type="primary" :disabled="running || working || autoGenerate" @click="download">下载 Word</el-button>
     </template>
   </el-dialog>

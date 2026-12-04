@@ -68,7 +68,7 @@ public class ChatModelServiceImpl implements IChatModelService {
      */
     @Override
     public TableDataInfo<ChatModelVo> queryPageList(ChatModelBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<ChatModel> lqw = buildQueryWrapper(bo);
+        LambdaQueryWrapper<ChatModel> lqw = buildQueryWrapper(bo).orderByDesc(ChatModel::getId);
         Page<ChatModelVo> result = baseMapper.selectVoPage(pageQuery.build(), lqw);
         return TableDataInfo.build(result);
     }
@@ -81,14 +81,13 @@ public class ChatModelServiceImpl implements IChatModelService {
      */
     @Override
     public List<ChatModelVo> queryList(ChatModelBo bo) {
-        LambdaQueryWrapper<ChatModel> lqw = buildQueryWrapper(bo);
+        LambdaQueryWrapper<ChatModel> lqw = buildQueryWrapper(bo).orderByAsc(ChatModel::getId);
         return baseMapper.selectVoList(lqw);
     }
 
     private LambdaQueryWrapper<ChatModel> buildQueryWrapper(ChatModelBo bo) {
         Map<String, Object> params = bo.getParams();
         LambdaQueryWrapper<ChatModel> lqw = Wrappers.lambdaQuery();
-        lqw.orderByAsc(ChatModel::getId);
         lqw.eq(StringUtils.isNotBlank(bo.getCategory()), ChatModel::getCategory, bo.getCategory());
         lqw.like(StringUtils.isNotBlank(bo.getModelName()), ChatModel::getModelName, bo.getModelName());
         lqw.like(StringUtils.isNotBlank(bo.getProviderCode()), ChatModel::getProviderCode, bo.getProviderCode());

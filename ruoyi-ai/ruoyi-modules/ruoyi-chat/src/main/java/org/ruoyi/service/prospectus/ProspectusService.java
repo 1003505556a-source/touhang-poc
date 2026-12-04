@@ -13,6 +13,7 @@ import org.ruoyi.common.core.service.OssService;
 import org.ruoyi.common.json.utils.JsonUtils;
 import org.ruoyi.common.satoken.utils.LoginHelper;
 import org.ruoyi.common.tenant.helper.TenantHelper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,7 @@ import static org.ruoyi.service.prospectus.ProspectusContent.*;
 @Service
 public class ProspectusService {
     private static final String PROJECT = "biz_prospectus_project";
+    private static final String DEEPSEEK_FLASH = "deepseek-flash";
     private static final String MATERIALS_ONLY_SKILL = "materials";
     private static final String MATERIAL = "biz_prospectus_material";
     private static final Set<String> TYPES = Set.of(".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt", ".csv");
@@ -67,30 +69,25 @@ public class ProspectusService {
             return thread;
         });
 
-    private final ThreadPoolExecutor materialWorkers = new ThreadPoolExecutor(3, 3, 0, TimeUnit.SECONDS,
-        new ArrayBlockingQueue<>(32), task -> {
-            Thread thread = new Thread(task, "prospectus-material");
-            thread.setDaemon(true);
-            return thread;
-        });
-
-    private final ThreadPoolExecutor chapterWorkers = new ThreadPoolExecutor(4, 4, 0, TimeUnit.SECONDS,
-        new ArrayBlockingQueue<>(32), task -> {
-            Thread thread = new Thread(task, "prospectus-chapter");
-            thread.setDaemon(true);
-            return thread;
-        });
+    private final ThreadPoolExecutor materialWorkers;
+    private final ThreadPoolExecutor chapterWorkers;
 
     private final ScheduledExecutorService heartbeats = Executors.newScheduledThreadPool(2);
     private record GenerationBudget(long modelSeconds, long publishSeconds, long stopSeconds) {
-        static GenerationBudget forSkill(String id) {
-            return ("backfill".equals(id) || "renewal".equals(id) || ProspectusImportedSkills.LATEST.equals(id)) ? new GenerationBudget(835, 875, 890) : new GenerationBudget(235, 275, 290);
+        static GenerationBudget forSkill(String id, int chapterConcurrency, int remainingChapters) {
+            boolean extended = "backfill".equals(id) || "renewal".equals(id) || ProspectusImportedSkills.LATEST.equals(id);
+            // Allow the same number of active chapters per window when local parallelism is reduced.
+            int window = Math.max(1, (Math.min(4, remainingChapters) + chapterConcurrency - 1) / chapterConcurrency);
+            return extended ? new GenerationBudget(835L * window, 875L * window, 890L * window)
+                : new GenerationBudget(235L * window, 275L * window, 290L * window);
         }
     }
 
     public ProspectusService(JdbcTemplate jdbc, TransactionTemplate transaction, OssService oss,
                              IChatModelService models, ProspectusDocuments documents, ProspectusWriter writer,
-                             ProspectusSkill skill, ProspectusClientDraft clientDraft) {
+                             ProspectusSkill skill, ProspectusClientDraft clientDraft,
+                             @Value("${prospectus.material-workers:3}") int materialConcurrency,
+                             @Value("${prospectus.chapter-workers:4}") int chapterConcurrency) {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.oss = oss;
@@ -99,6 +96,18 @@ public class ProspectusService {
         this.writer = writer;
         this.skill = skill;
         this.clientDraft = clientDraft;
+        this.materialWorkers = taskPool(materialConcurrency, 3, "prospectus-material");
+        this.chapterWorkers = taskPool(chapterConcurrency, 4, "prospectus-chapter");
+    }
+
+    private static ThreadPoolExecutor taskPool(int concurrency, int maximum, String name) {
+        int threads = Math.max(1, Math.min(concurrency, maximum));
+        return new ThreadPoolExecutor(threads, threads, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(32), task -> {
+                Thread thread = new Thread(task, name);
+                thread.setDaemon(true);
+                return thread;
+            });
     }
 
     @PreDestroy
@@ -134,7 +143,7 @@ public class ProspectusService {
         ChatModelBo query = new ChatModelBo();
         query.setCategory("chat");
         query.setModelShow("Y");
-        var options = models.queryList(query).stream().filter(model -> !legacyDeepSeekFlash(model)).toList();
+        var options = models.queryList(query);
         var available = options.stream().anyMatch(model -> isGateway(model)) ? documents.gatewayModels() : List.<String>of();
         return options.stream().map(model -> new ModelOption(model.getId(), model.getModelName(),
             model.getProviderCode(), configured(model, available))).toList();
@@ -159,11 +168,15 @@ public class ProspectusService {
 
     public long createClient(String instruction) {
         Scope scope = scope();
-        String request = instruction == null || instruction.isBlank() ? "生成定向募集说明书第二章和第五章"
+        String request = instruction == null || instruction.isBlank() ? "根据本期底稿生成所选募集说明书章节"
             : required(instruction, 2000, "撰写要求最多 2000 字");
         var available = modelOptions().stream().filter(ModelOption::configured).toList();
-        ModelOption model = available.stream().filter(item -> "deepseek-v4-flash".equals(item.name()))
-            .findFirst().orElseGet(() -> available.stream().findFirst()
+        ModelOption model = available.stream()
+            .filter(item -> "deepseek".equals(item.provider()) && DEEPSEEK_FLASH.equals(item.name()))
+            .max(java.util.Comparator.comparing(ModelOption::id))
+            .or(() -> available.stream().filter(item -> "deepseek".equals(item.provider())
+                && "deepseek-v4-flash".equals(item.name())).findFirst())
+            .orElseGet(() -> available.stream().findFirst()
                 .orElseThrow(() -> new ServiceException("暂无可用撰写模型")));
         return insert("""
             INSERT INTO biz_prospectus_project (tenant_id,owner_id,name,period,model_id,client_request)
@@ -183,12 +196,12 @@ public class ProspectusService {
             .orElseThrow(() -> new ServiceException("撰写任务不存在或无权访问"));
     }
 
-    public void generateClient(long id) {
+    public void generateClient(long id, List<String> selected) {
         Scope scope = scope();
-        startMaterialDraft(id, scope, clientRequest(id, scope), false, false);
+        startMaterialDraft(id, scope, clientRequest(id, scope), false, selected);
     }
 
-    private void startMaterialDraft(long id, Scope scope, String request, boolean retry, boolean riskOnly) {
+    private void startMaterialDraft(long id, Scope scope, String request, boolean retry, List<String> selected) {
         expire(id, scope);
         Map<String, String> rules = clientDraft.rules();
         String token = UUID.randomUUID().toString();
@@ -214,9 +227,9 @@ public class ProspectusService {
             if (count(id, "kind='SOURCE' AND state<>'READY'") != 0) {
                 throw new ServiceException("请等待材料解析完成，或重试、移除解析失败的材料");
             }
-            List<String> target = retry ? row.checkpoint().target()
-                : riskOnly ? List.of(ProspectusClientDraft.RISK) : ProspectusClientDraft.CHAPTERS;
-            Checkpoint fresh = new Checkpoint(row.revision(), row.materialRevision(), target,
+            List<String> target = retry ? row.checkpoint().target() : materialTargets(selected);
+            if (!rules.keySet().containsAll(target)) throw new ServiceException("所选章节的 Skill 未部署");
+            Checkpoint fresh = retry ? row.checkpoint() : new Checkpoint(row.revision(), row.materialRevision(), target,
                 List.of(), ProspectusClientDraft.MODE, null, rules);
             beginJob(id, token, fresh, 0, 0);
             return fresh;
@@ -241,50 +254,93 @@ public class ProspectusService {
         try {
             ProjectRow row = project(id, scope, false);
             if (!token.equals(row.token())) return;
-            boolean riskOnly = !checkpoint.target().contains(ProspectusClientDraft.ISSUER);
             ChatModelVo model = availableModel(row.summary().modelId());
-            List<ProspectusClientData.Material> materials = clientMaterials(id);
-            String instruction = request == null
-                ? (riskOnly ? "根据本期材料撰写定向募集说明书第二章。项目名称 "
-                    : "根据本期材料撰写定向募集说明书第二章和第五章。项目名称 ") + row.summary().name()
-                    + "。项目填写的报告期或发行期 " + row.summary().period() + "。正文主体和披露日期以所传材料为准。"
-                : request;
-            ProspectusClientDraft.Result issuer = riskOnly ? null
-                : clientDraft.write(ProspectusClientDraft.ISSUER, instruction, materials,
-                    checkpoint.chapterRules().get(ProspectusClientDraft.ISSUER), model, row.materialRevision(),
-                    usage -> progress(id, token, usage));
-            jdbc.update("""
-                UPDATE biz_prospectus_project SET job_progress=?,job_message='正在撰写第二章风险提示及说明'
-                WHERE id=? AND job_token=? AND job_state='RUNNING'
-                """, riskOnly ? 0 : 1, id, token);
-            String subject = issuer == null || issuer.issuer().isBlank() ? instruction
-                : instruction + "\n已从材料识别的发行人 " + issuer.issuer();
-            ProspectusClientDraft.Result risk = clientDraft.write(ProspectusClientDraft.RISK, subject, materials,
-                checkpoint.chapterRules().get(ProspectusClientDraft.RISK), model, row.materialRevision(),
-                usage -> progress(id, token, usage));
-            transaction.executeWithoutResult(status -> {
-                ProjectRow current = project(id, scope, true);
-                if (!token.equals(current.token()) || current.materialRevision() != checkpoint.sourceRevision()
-                    || current.revision() != checkpoint.revision()) throw new ServiceException("任务状态或材料已更新");
-                List<Chapter> chapters = new ArrayList<>();
-                Map<String, Chapter> completed = new HashMap<>();
-                completed.put(risk.chapter().id(), risk.chapter());
-                if (issuer == null) {
-                    chapters.addAll(chapterList(current.draft()));
-                    if (chapters.stream().noneMatch(chapter -> ProspectusClientDraft.RISK.equals(chapter.id()))) {
-                        chapters.add(0, risk.chapter());
+            var targets = checkpoint.target();
+            var finalized = new HashMap<String, Chapter>();
+            checkpoint.completed().forEach(chapter -> finalized.put(chapter.id(), chapter));
+            List<ProspectusClientData.Material> materials = targets.stream()
+                .anyMatch(target -> target.equals(ProspectusClientDraft.RISK) || target.equals(ProspectusClientDraft.ISSUER))
+                ? clientMaterials(id) : List.of();
+            String instruction = request == null ? "项目名称 " + row.summary().name() + "。项目报告期或发行期 "
+                + row.summary().period() + "。发行主体和实际披露日期以底稿为准。" : request;
+            var order = List.of(ProspectusClientDraft.ISSUER, ProspectusClientDraft.RISK,
+                ProspectusClientDraft.FINANCE, ProspectusClientDraft.DEBT);
+            var financialData = targets.stream().anyMatch(target -> target.equals(ProspectusClientDraft.FINANCE)
+                || target.equals(ProspectusClientDraft.DEBT)) ? financialData(id, scope) : null;
+            String issuerName = "";
+            String issuerPeriod = "";
+            for (String target : order) {
+                if (!targets.contains(target) || finalized.containsKey(target)) continue;
+                progress(id, token, 0);
+                jdbc.update("UPDATE " + PROJECT + " SET job_message=? WHERE id=? AND job_token=? AND job_state='RUNNING'",
+                    "正在撰写第" + ProspectusClientDraft.TARGETS.entrySet().stream()
+                        .filter(pair -> pair.getValue().equals(target)).findFirst().orElseThrow().getKey() + "章", id, token);
+                Chapter chapter;
+                if (target.equals(ProspectusClientDraft.RISK) || target.equals(ProspectusClientDraft.ISSUER)) {
+                    var result = clientDraft.write(target, instruction, materials, checkpoint.chapterRules().get(target),
+                        model, row.materialRevision(), usage -> progress(id, token, usage));
+                    chapter = result.chapter();
+                    if (target.equals(ProspectusClientDraft.ISSUER)) {
+                        issuerName = result.issuer();
+                        issuerPeriod = result.period();
+                        if (!issuerName.isBlank()) instruction += "\n已从材料识别的发行人 " + issuerName;
                     }
                 } else {
-                    chapters.addAll(List.of(risk.chapter(), issuer.chapter()));
-                    completed.put(issuer.chapter().id(), issuer.chapter());
+                    boolean finance = target.equals(ProspectusClientDraft.FINANCE);
+                    var blocks = new ArrayList<Block>(finance ? financialData.mainStatements() : List.of());
+                    if (finance && !financialData.financialDetails().isEmpty()) {
+                        blocks.add(new Block(target + "-details", "heading", "三、财务附注明细", null, false, "", List.of()));
+                        blocks.addAll(financialData.financialDetails());
+                    }
+                    if (!finance && !financialData.debtRows().isEmpty()) {
+                        blocks.add(ProspectusFinancialData.debtTable(financialData.debtRows()));
+                    }
+                    var excerpts = financialData.excerpts().getOrDefault(target, List.of());
+                    try {
+                        var disclosure = clientDraft.writeDisclosure(target, instruction, excerpts,
+                            checkpoint.chapterRules().get(target), model, usage -> progress(id, token, usage));
+                        if (!disclosure.isEmpty()) {
+                            if (finance) blocks.add(new Block(target + "-disclosure", "heading",
+                                financialData.financialDetails().isEmpty() ? "三、其他财务事项" : "四、其他财务事项",
+                                null, false, "", List.of()));
+                            blocks.addAll(disclosure);
+                        }
+                    } catch (RuntimeException error) {
+                        if (!finance || financialData.facts().isEmpty()) throw error;
+                        log.warn("Prospectus financial narrative {} unavailable ({})", id, error.getClass().getSimpleName());
+                    }
+                    if (blocks.isEmpty() || finance && blocks.size() == financialData.mainStatements().size()) {
+                        blocks.add(new Block(target + "-pending", "text", "待补充", null, true, finance
+                            ? "其他财务事项需要可核实的审计附注、债务、担保或受限资产台账"
+                            : "需要发行人债券台账、发行结果或实际兑付公告", List.of()));
+                    }
+                    chapter = new Chapter(target, finance ? "第六章 发行人主要财务状况"
+                        : "第七章 企业资信状况 — 发行人直接债务融资工具发行及偿还情况",
+                        List.copyOf(blocks), false, row.materialRevision());
                 }
-                if (request != null && issuer != null) {
-                    jdbc.update("UPDATE " + PROJECT + " SET name=?,period=? WHERE id=?",
-                        issuer.issuer().isBlank() ? "定向募集说明书" : issuer.issuer(),
-                        issuer.period().isBlank() ? "报告期以材料为准" : issuer.period(), id);
-                }
-                finishDraft(id, current, checkpoint, chapters, completed, elapsed(start));
-            });
+                finalized.put(target, chapter);
+                Chapter saved = chapter;
+                String name = issuerName;
+                String period = issuerPeriod;
+                transaction.executeWithoutResult(status -> {
+                    ProjectRow current = project(id, scope, true);
+                    if (!token.equals(current.token()) || current.materialRevision() != checkpoint.sourceRevision()
+                        || current.revision() != checkpoint.revision()) throw new ServiceException("任务状态或材料已更新");
+                    if (request != null && saved.id().equals(ProspectusClientDraft.ISSUER) && !name.isBlank()) {
+                        jdbc.update("UPDATE " + PROJECT + " SET name=?,period=? WHERE id=?", name,
+                            period.isBlank() ? "报告期以材料为准" : period, id);
+                    }
+                    if (finalized.size() == targets.size()) {
+                        List<Chapter> merged = mergeMaterialDraft(chapterList(current.draft()), finalized);
+                        finishDraft(id, current, checkpoint, merged, finalized, elapsed(start));
+                    } else {
+                        var savedCheckpoint = new Checkpoint(checkpoint.revision(), checkpoint.sourceRevision(),
+                            targets, List.copyOf(finalized.values()), checkpoint.skillId(), checkpoint.skillVersion(), checkpoint.chapterRules());
+                        jdbc.update("UPDATE " + PROJECT + " SET job_checkpoint=?,job_progress=?,job_heartbeat=NOW(),job_elapsed_ms=? WHERE id=?",
+                            JsonUtils.toJsonString(savedCheckpoint), finalized.size(), elapsed(start), id);
+                    }
+                });
+            }
         } catch (Exception error) {
             log.warn("Prospectus client generation {} failed ({}) at {}", id, error.getClass().getSimpleName(),
                 error.getStackTrace().length == 0 ? "unknown" : error.getStackTrace()[0]);
@@ -413,6 +469,7 @@ public class ProspectusService {
                     " SET state='PENDING',error_message=NULL,parse_token=? WHERE project_id=? AND id=? AND active=1 AND state='FAILED'",
                 token, projectId, materialId);
             if (changed != 1) throw new ServiceException("只有解析失败的材料可以重试");
+            jdbc.update("UPDATE " + PROJECT + " SET source_revision=source_revision+1 WHERE id=?", projectId);
         });
         queueMaterial(projectId, materialId, scope, token);
     }
@@ -549,22 +606,25 @@ public class ProspectusService {
         boolean resume = input != null && input.resume();
         List<String> selected = input == null || input.chapters() == null ? List.of() : input.chapters();
         if (!resume && "default".equals(requestedSkill) && selected.equals(List.of(ProspectusClientDraft.RISK))) {
-            startMaterialDraft(id, scope, null, false, true);
+            startMaterialDraft(id, scope, null, false, List.of("二"));
             return;
         }
-        if (resume || MATERIALS_ONLY_SKILL.equals(requestedSkill) || ("default".equals(requestedSkill) && selected.isEmpty())) {
+        if (resume || MATERIALS_ONLY_SKILL.equals(requestedSkill) || "default".equals(requestedSkill)) {
             ProjectRow current = project(id, scope, false);
             boolean retryMaterialDraft = resume && current.checkpoint() != null
                 && ProspectusClientDraft.MODE.equals(current.checkpoint().skillId());
             boolean startWithoutTemplate = !resume && (MATERIALS_ONLY_SKILL.equals(requestedSkill)
                 || count(id, "kind='TEMPLATE'") == 0);
             if (retryMaterialDraft || startWithoutTemplate) {
-                if (!selected.isEmpty()) throw new ServiceException("本期材料撰写固定生成第二章和第五章");
-                startMaterialDraft(id, scope, null, retryMaterialDraft, false);
+                startMaterialDraft(id, scope, null, retryMaterialDraft, selected);
                 return;
             }
         }
         expire(id, scope);
+        if (!resume && "default".equals(requestedSkill) && selected.isEmpty()
+            && skill.choices().stream().anyMatch(option -> ProspectusImportedSkills.LATEST.equals(option.id()))) {
+            requestedSkill = ProspectusImportedSkills.LATEST;
+        }
         ProspectusSkill.Choice choice = resume ? null : skill.choice(requestedSkill);
         String skillId = choice == null ? "default" : choice.scope();
         String token = UUID.randomUUID().toString();
@@ -591,12 +651,16 @@ public class ProspectusService {
                 return saved;
             }
             if (!"default".equals(skillId)) {
-                if (!selected.isEmpty()) throw new ServiceException("专项 Skill 已指定撰写范围");
                 List<Chapter> sections = scopedLayout(id, skillId);
                 Map<String, String> chapterRules = null;
                 if (ProspectusImportedSkills.LATEST.equals(skillId)) {
+                    sections = selectLatestChapters(sections, selected);
+                    if (count(id, "kind='SOURCE' AND state='READY'") == 0) {
+                        throw new ServiceException("请至少上传一份本期底稿");
+                    }
                     chapterRules = skill.latestRules(sections, choice.version());
                 } else {
+                    if (!selected.isEmpty()) throw new ServiceException("专项 Skill 已指定撰写范围");
                     skill.scopedRules(skillId, choice.version());
                 }
                 Checkpoint fresh = new Checkpoint(row.revision(), row.materialRevision(), sections.stream().map(Chapter::id).toList(),
@@ -623,7 +687,8 @@ public class ProspectusService {
             return fresh;
         });
         long submitted = System.nanoTime();
-        GenerationBudget budget = GenerationBudget.forSkill(checkpoint.skillId());
+        GenerationBudget budget = GenerationBudget.forSkill(checkpoint.skillId(), chapterWorkers.getCorePoolSize(),
+            checkpoint.target().size() - checkpoint.completed().size());
         var stop = heartbeats.schedule(() -> failJob(id, token, "任务达到时间上限，可继续生成",
             elapsed(submitted)), budget.stopSeconds(), TimeUnit.SECONDS);
         try {
@@ -632,6 +697,23 @@ public class ProspectusService {
             stop.cancel(false);
             failJob(id, token, "当前任务较多，可继续生成", 0);
         }
+    }
+
+    static List<Chapter> selectLatestChapters(List<Chapter> layout, List<String> selected) {
+        List<String> numbers = selected.isEmpty() ? ProspectusScope.NUMBERS : selected;
+        Set<String> chosen = new HashSet<>(numbers);
+        if (!ProspectusScope.NUMBERS.containsAll(chosen) || chosen.size() != numbers.size()) {
+            throw new ServiceException("请选择第二、五、六或七章");
+        }
+        List<Chapter> targets = layout.stream().filter(chapter -> chosen.contains(ProspectusScope.number(chapter))).toList();
+        var found = targets.stream().map(ProspectusScope::number).distinct().toList();
+        if (found.size() != targets.size()) throw new ServiceException("模板中存在重复的目标章节");
+        if (found.size() != chosen.size()) {
+            String missing = numbers.stream().filter(number -> !found.contains(number))
+                .map(number -> "第" + number + "章").collect(java.util.stream.Collectors.joining("、"));
+            throw new ServiceException("模板未识别到" + missing + "的目标小节或完整正文");
+        }
+        return targets;
     }
 
     private void beginJob(long id, String token, Checkpoint checkpoint, long tokens, long elapsedMs) {
@@ -679,7 +761,8 @@ public class ProspectusService {
             long publishDeadline = started + TimeUnit.SECONDS.toNanos(budget.publishSeconds());
             var scheduledPublication = heartbeats.schedule(() -> {
                 try {
-                    publishPending(id, scope, token, layout, renewalDraft, elapsedBeforeRun + elapsed(started));
+                    if (latest) failJob(id, token, "撰写超时，可继续生成剩余章节", elapsedBeforeRun + elapsed(started));
+                    else publishPending(id, scope, token, layout, renewalDraft, elapsedBeforeRun + elapsed(started));
                 } catch (RuntimeException error) {
                     generationFailed(id, token, error, elapsedBeforeRun + elapsed(started));
                 }
@@ -693,10 +776,28 @@ public class ProspectusService {
                 try {
                     tasks.add(CompletableFuture.runAsync(() -> TenantHelper.dynamic(scope.tenant(), () -> {
                         progress(id, token, 0);
-                        Chapter written = writer.write(row.summary().name(), renewal ? "2025年发行；财务报告期为2023、2024年度" : row.summary().period(), chapter,
+                        if (latest && "七".equals(ProspectusScope.number(chapter))) {
+                            var snapshot = ProspectusChapterSeven.read(evidence);
+                            Chapter debt = snapshot == null ? null : ProspectusChapterSeven.fill(chapter, snapshot, row.materialRevision());
+                            if (debt != null) {
+                                saveChapter(id, scope, token, debt, layout, elapsedBeforeRun + elapsed(started));
+                                return;
+                            }
+                        }
+                        String period = renewal ? "2025年发行；财务报告期为2023、2024年度" : row.summary().period();
+                        Chapter prepared = chapter;
+                        Set<String> structured = renewal ? ProspectusStatements.tableBlocks(chapter) : Set.of();
+                        if (latest && "六".equals(ProspectusScope.number(chapter))) {
+                            var finance = new ProspectusChapterSix(evidence, period);
+                            period = finance.period();
+                            prepared = finance.prepare(chapter);
+                            structured = prepared.blocks().stream().filter(ProspectusChapterSix::structured).map(Block::id)
+                                .collect(java.util.stream.Collectors.toSet());
+                        }
+                        Chapter written = writer.write(row.summary().name(), period, prepared,
                             row.materialRevision(), model, sources, chapterRule,
                             usage -> progress(id, token, usage), modelDeadline,
-                            renewal ? ProspectusStatements.tableBlocks(chapter) : Set.of(),
+                            structured,
                             (done, total) -> batchProgress(id, token, chapter.title(), done, total));
                         if (renewal) written = renewalDraft.apply(chapter, written);
                         saveChapter(id, scope, token, written, layout, elapsedBeforeRun + elapsed(started));
@@ -709,7 +810,8 @@ public class ProspectusService {
                 heartbeat.cancel(false);
                 if (error != null) {
                     try {
-                        publishPending(id, scope, token, layout, renewalDraft, elapsedBeforeRun + elapsed(started));
+                        if (latest) generationFailed(id, token, error, elapsedBeforeRun + elapsed(started));
+                        else publishPending(id, scope, token, layout, renewalDraft, elapsedBeforeRun + elapsed(started));
                     } catch (RuntimeException failure) {
                         generationFailed(id, token, failure, elapsedBeforeRun + elapsed(started));
                     }
@@ -723,6 +825,12 @@ public class ProspectusService {
 
     private void generationFailed(long id, String token, Throwable error, long elapsedMs) {
         log.warn("Prospectus generation {} failed ({})", id, error.getClass().getSimpleName());
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ProspectusWriter.DraftFailure) {
+                failJob(id, token, cause.getMessage(), elapsedMs);
+                return;
+            }
+        }
         failJob(id, token, "部分章节未完成，可继续生成", elapsedMs);
     }
 
@@ -827,6 +935,8 @@ public class ProspectusService {
             Chapter rewritten = byNumber.get(number);
             if (rewritten == null) {
                 merged.add(chapter);
+            } else if ("六".equals(number)) {
+                if (applied.add(number)) merged.add(rewritten);
             } else if (chapter.id().startsWith("skill-full-") || chapter.id().startsWith("skill-renewal-")) {
                 merged.add(mergeSection(chapter, rewritten));
                 applied.add(number);
@@ -839,6 +949,9 @@ public class ProspectusService {
         }
         layout.stream().map(chapter -> completed.get(chapter.id())).filter(Objects::nonNull)
             .filter(chapter -> !applied.contains(ProspectusScope.number(chapter))).forEach(merged::add);
+        if (merged.stream().allMatch(chapter -> ProspectusScope.NUMBERS.contains(ProspectusScope.number(chapter)))) {
+            merged.sort(java.util.Comparator.comparingInt(chapter -> ProspectusScope.NUMBERS.indexOf(ProspectusScope.number(chapter))));
+        }
         return merged;
     }
 
@@ -850,7 +963,7 @@ public class ProspectusService {
         rewritten.blocks().forEach(block -> updated.put(block.id(), block));
         List<Block> blocks = previous.blocks().stream()
             .map(block -> updated.getOrDefault(block.id(), block)).toList();
-        return new Chapter(previous.id(), previous.title(), blocks, false, rewritten.sourceRevision());
+        return new Chapter(previous.id(), previous.title(), blocks, false, rewritten.sourceRevision(), rewritten.omittedBlockIds());
     }
 
     private void progress(long id, String token, long tokens) {
@@ -962,14 +1075,14 @@ public class ProspectusService {
                 }
             }
             if (!edits.isEmpty()) throw new ServiceException("章节含无效的编辑项");
-            return new Chapter(original.id(), original.title(), blocks, false, original.sourceRevision());
+            return new Chapter(original.id(), original.title(), blocks, false, original.sourceRevision(), original.omittedBlockIds());
         });
     }
 
     public void review(long id, String chapterId, Review input) {
         if (input == null) throw new ServiceException("请提交审核结果");
         mutate(id, chapterId, input.revision(), original -> new Chapter(original.id(), original.title(),
-            original.blocks(), input.reviewed(), original.sourceRevision()));
+            original.blocks(), input.reviewed(), original.sourceRevision(), original.omittedBlockIds()));
     }
 
     public int reviewAll(long id, int revision) {
@@ -984,7 +1097,7 @@ public class ProspectusService {
             for (int i = 0; i < updated.size(); i++) {
                 Chapter chapter = updated.get(i);
                 if (chapter.reviewed()) continue;
-                updated.set(i, new Chapter(chapter.id(), chapter.title(), chapter.blocks(), true, chapter.sourceRevision()));
+                updated.set(i, new Chapter(chapter.id(), chapter.title(), chapter.blocks(), true, chapter.sourceRevision(), chapter.omittedBlockIds()));
                 count++;
             }
             if (count > 0) {
@@ -1040,7 +1153,7 @@ public class ProspectusService {
         Scope scope = scope();
         clientRequest(id, scope);
         List<Chapter> chapters = chapterList(project(id, scope, false).draft());
-        return documents.exportClient(chapters);
+        return exportMaterialDraft(project(id, scope, false), chapters, null);
     }
 
     public byte[] export(long id, Integer version) throws IOException {
@@ -1057,12 +1170,70 @@ public class ProspectusService {
 
     private byte[] exportDraft(long id, ProjectRow row, List<Chapter> chapters, Long duration) throws IOException {
         if (!chapters.isEmpty() && chapters.stream().allMatch(chapter -> ProspectusClientDraft.CHAPTERS.contains(chapter.id()))) {
-            return documents.exportClient(chapters);
+            return exportMaterialDraft(row, chapters, duration);
         }
-        if (chapters.stream().anyMatch(chapter -> ProspectusDocuments.scopedId(chapter.id()))) {
+        if (chapters.stream().noneMatch(chapter -> ProspectusClientDraft.CHAPTERS.contains(chapter.id()))
+            && chapters.stream().anyMatch(chapter -> ProspectusDocuments.scopedId(chapter.id()))) {
             return documents.exportTemplate(templateBytes(id), chapterList(row.outline()), chapters);
         }
         return documents.export(row.summary().name(), row.summary().period(), chapters, duration);
+    }
+
+    private byte[] exportMaterialDraft(ProjectRow row, List<Chapter> chapters, Long duration) throws IOException {
+        boolean workingDraft = chapters.stream().anyMatch(chapter -> List.of(ProspectusClientDraft.FINANCE,
+            ProspectusClientDraft.DEBT).contains(chapter.id()));
+        return workingDraft ? documents.export(row.summary().name(), row.summary().period(), chapters, duration)
+            : documents.exportClient(chapters);
+    }
+
+    static List<String> materialTargets(List<String> selected) {
+        if (selected == null || selected.isEmpty()) return ProspectusClientDraft.CHAPTERS;
+        Set<String> unique = new HashSet<>(selected);
+        if (unique.size() != selected.size() || !ProspectusClientDraft.TARGETS.keySet().containsAll(unique)) {
+            throw new ServiceException("请选择第二、五、六或七章");
+        }
+        return ProspectusClientDraft.CHAPTERS.stream()
+            .filter(id -> unique.stream().anyMatch(number -> id.equals(ProspectusClientDraft.TARGETS.get(number)))).toList();
+    }
+
+    static List<Chapter> mergeMaterialDraft(List<Chapter> previous, Map<String, Chapter> completed) {
+        List<Chapter> merged = new ArrayList<>();
+        for (String id : ProspectusClientDraft.CHAPTERS) {
+            Chapter value = completed.get(id);
+            if (value == null) value = previous.stream().filter(chapter -> id.equals(chapter.id())).findFirst().orElse(null);
+            if (value != null) merged.add(value);
+        }
+        previous.stream().filter(chapter -> !ProspectusClientDraft.CHAPTERS.contains(chapter.id())).forEach(merged::add);
+        return merged;
+    }
+
+    public com.fasterxml.jackson.databind.JsonNode financialData(long id) {
+        return JsonUtils.getObjectMapper().valueToTree(financialData(id, scope()));
+    }
+
+    private ProspectusFinancialData.Snapshot financialData(long id, Scope scope) {
+        int revision = project(id, scope, false).materialRevision();
+        var existing = jdbc.query("""
+            SELECT payload FROM biz_prospectus_financial_data
+            WHERE project_id=? AND source_revision=? AND schema_version=?
+            """, (rs, index) -> rs.getString(1), id, revision, ProspectusFinancialData.VERSION);
+        if (!existing.isEmpty()) return JsonUtils.parseObject(existing.get(0), ProspectusFinancialData.Snapshot.class);
+        if (count(id, "kind='SOURCE' AND state='READY'") == 0 || count(id, "kind='SOURCE' AND state<>'READY'") != 0) {
+            throw new ServiceException("请先上传本期材料并等候解析完成");
+        }
+        var snapshot = ProspectusFinancialData.extract(revision, sources(id));
+        transaction.executeWithoutResult(status -> {
+            if (project(id, scope, true).materialRevision() != revision) {
+                throw new ServiceException("材料已更新，请刷新后重试");
+            }
+            jdbc.update("""
+                INSERT INTO biz_prospectus_financial_data(project_id,source_revision,schema_version,payload)
+                VALUES (?,?,?,?) AS new_data
+                ON DUPLICATE KEY UPDATE source_revision=new_data.source_revision,
+                    schema_version=new_data.schema_version,payload=new_data.payload
+                """, id, revision, ProspectusFinancialData.VERSION, JsonUtils.toJsonString(snapshot));
+        });
+        return snapshot;
     }
 
     private void expire(long id, Scope scope) {
@@ -1142,24 +1313,10 @@ public class ProspectusService {
 
     private ChatModelVo availableModel(Long id) {
         ChatModelVo model = id == null ? null : models.queryById(id);
-        if (model != null && legacyDeepSeekFlash(model)) {
-            ChatModelBo query = new ChatModelBo();
-            query.setCategory("chat");
-            query.setModelShow("Y");
-            model = models.queryList(query).stream()
-                .filter(option -> "deepseek".equals(option.getProviderCode())
-                    && "deepseek-v4-flash".equals(option.getModelName()))
-                .max(java.util.Comparator.comparing(ChatModelVo::getId))
-                .orElseThrow(() -> new ServiceException("请在模型管理中配置 deepseek-v4-flash"));
-        }
         if (model == null || !"Y".equals(model.getModelShow()) || !"chat".equals(model.getCategory())) {
             throw new ServiceException("请选择模型管理中可用的聊天模型");
         }
         return model;
-    }
-
-    private boolean legacyDeepSeekFlash(ChatModelVo model) {
-        return "deepseek".equals(model.getProviderCode()) && "deepseek-flash".equals(model.getModelName());
     }
 
     private boolean isGateway(ChatModelVo model) {

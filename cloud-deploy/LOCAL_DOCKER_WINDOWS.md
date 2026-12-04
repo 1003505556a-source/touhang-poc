@@ -27,7 +27,7 @@
 打开 PowerShell，进入本机项目根目录。Windows 的脚本执行策略如需调整，以下设置仅在当前 PowerShell 窗口生效。
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\86189\Desktop\poc投行招募\ruoyi-main'
+# 在当前仓库根目录执行
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 # 生成 cloud-deploy\.env.local，自动设置本地 MySQL、MinIO 密码和内部 MCP 令牌
@@ -36,7 +36,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 # 校验 Compose 配置，不打印环境文件中的密钥
 .\cloud-deploy\Start-LocalDocker.ps1 -Action Config
 
-# 构建镜像、启动容器，等待依赖就绪并检查两个前端的 HTTP 响应
+# 按需逐个构建缺少的镜像，启动容器并检查访问
 .\cloud-deploy\Start-LocalDocker.ps1
 ```
 
@@ -47,7 +47,8 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 | 管理端 | http://127.0.0.1:5666 |
 | 用户端 | http://127.0.0.1:5137 |
 | 后端 API | http://127.0.0.1:6039 |
-| MinIO 控制台 | http://127.0.0.1:9090 |
+| MinIO API | http://127.0.0.1:19000 |
+| MinIO 控制台 | http://127.0.0.1:19090 |
 
 MySQL、Redis 和 Weaviate 通过 Docker 内部网络连接。MySQL 会在首次创建数据卷时导入仓库中的数据库快照。需要使用 AI 对话、财报分析等模型功能时，请在首次启动前编辑 `cloud-deploy/.env.local`，填入可用的 `QWEN_API_KEY` 或 `DEEPSEEK_API_KEY`，并按需调整默认模型。核心页面可以先启动。首次导入后再配置模型时，还需在管理端更新业务数据库里的模型配置；修改环境文件本身只会影响重新创建的容器。
 
@@ -61,8 +62,8 @@ MySQL、Redis 和 Weaviate 通过 Docker 内部网络连接。MySQL 会在首次
 .\cloud-deploy\Start-LocalDocker.ps1 -Action Logs -Service backend,mysql -Follow
 .\cloud-deploy\Start-LocalDocker.ps1 -Action Logs -Service admin-web,user-web,financial-agent
 
-# 修改源码后重新构建并启动
-.\cloud-deploy\Start-LocalDocker.ps1
+# 修改源码或 Skill 后重建对应镜像
+.\cloud-deploy\Start-LocalDocker.ps1 -Build -Service backend,admin-web
 
 # 源码没变且镜像已构建时，直接启动已有镜像
 .\cloud-deploy\Start-LocalDocker.ps1 -SkipBuild
@@ -71,4 +72,8 @@ MySQL、Redis 和 Weaviate 通过 Docker 内部网络连接。MySQL 会在首次
 .\cloud-deploy\Start-LocalDocker.ps1 -Action Stop
 ```
 
-启动脚本使用固定的 Compose 项目名 `ruoyi-ai-local`。端口挤占时先定位并停止对应进程，或修改 `compose.local.yml` 的宿主机端口及脚本里的页面检查地址。修改 MinIO API 的宿主机端口时，还需同步更新 `MINIO_PUBLIC_URL`。构建失败时保留首次报错，检查其中涉及的镜像源；npm、PyPI 和系统包镜像可以在 `.env.local` 中设置。
+启动脚本使用固定的 Compose 项目名 `ruoyi-ai-local`。本地 MinIO 使用 19000 和 19090，可与占用 9000 和 9090 的原项目并行运行。修改本地 MinIO API 端口时，同步更新 `compose.local.yml` 中 MySQL 初始化所用的 `MINIO_PUBLIC_URL`。构建失败时保留首次报错，检查其中涉及的镜像源。npm、PyPI 和系统包镜像可以在 `.env.local` 中设置。
+
+第六、七章 Skill 源文件在 `ruoyi-admin-main/apps/web-antd/src/views/skill/prospectus/imported/` 对应目录。启动时会从其中的 `SKILL.md`、`dimension.json` 和资源生成 `skill.zip`。修改规则后执行 `-Build -Service admin-web`，更新管理端的下载包。后台通过挂载目录读取新规则，新发起的任务会加载它。在撰写时选择「最新投行撰写 Skill · 四处重点」。
+
+本地配置限制后端使用 2 核和 3 GB 内存，解析服务使用 1.5 核和 2 GB 内存。投行撰写同时处理最多两个章节和一份材料，扫描 OCR 最多并发两页。任务意外中断后，重新打开项目，等状态刷新后使用「继续生成」读取已保存的章节进度。

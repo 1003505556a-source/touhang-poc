@@ -6,12 +6,21 @@ param(
     [ValidateSet('mysql', 'redis', 'minio', 'weaviate', 'financial-agent', 'backend', 'admin-web', 'user-web')]
     [string[]] $Service,
     [switch] $Follow,
+    [switch] $Build,
     [switch] $SkipBuild,
     [ValidateRange(60, 3600)]
     [int] $WaitSeconds = 900
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Build -and $SkipBuild) { throw 'Choose either -Build or -SkipBuild.' }
+if (-not $env:TEMP -or -not (Test-Path -LiteralPath $env:TEMP -PathType Container) -or
+    -not $env:TMP -or -not (Test-Path -LiteralPath $env:TMP -PathType Container)) {
+    $dockerTemp = Join-Path $env:LOCALAPPDATA 'Temp'
+    New-Item -ItemType Directory -Path $dockerTemp -Force | Out-Null
+    $env:TEMP = $dockerTemp
+    $env:TMP = $dockerTemp
+}
 $envFile = Join-Path $PSScriptRoot '.env.local'
 $envExample = Join-Path $PSScriptRoot '.env.example'
 $composeArgs = @(
@@ -57,6 +66,33 @@ function Find-Docker {
     throw 'Docker CLI not found. Install and start Docker Desktop with the WSL 2 backend. See LOCAL_DOCKER_WINDOWS.md.'
 }
 
+function Test-DockerEngine {
+    # Query the server so a stopped Docker Desktop does not pass on client version alone.
+    $operatingSystem = & $docker version --format '{{.Server.Os}}' 2>$null
+    return $LASTEXITCODE -eq 0 -and "$operatingSystem".Trim() -eq 'linux'
+}
+
+function Start-DockerEngine {
+    foreach ($candidate in @(
+        "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe",
+        "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe"
+    )) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            if (-not (Get-Process -Name 'Docker Desktop' -ErrorAction SilentlyContinue)) {
+                Start-Process -FilePath $candidate -WindowStyle Hidden
+            }
+            Write-Host 'Waiting for the Docker Desktop Linux engine...'
+            $until = (Get-Date).AddSeconds(120)
+            do {
+                Start-Sleep -Seconds 3
+                if (Test-DockerEngine) { return }
+            } while ((Get-Date) -lt $until)
+            break
+        }
+    }
+    throw 'The Docker Linux engine is unavailable. Check Docker Desktop and wait for it to be ready.'
+}
+
 function Invoke-Compose {
     param([Parameter(Mandatory)][string[]] $ComposeCommand)
     & $docker @composeArgs @ComposeCommand
@@ -66,12 +102,11 @@ function Invoke-Compose {
 }
 
 function Assert-FrontendsReady {
-    foreach ($port in @(5666, 5137)) {
-        $url = "http://127.0.0.1:$port/"
+    foreach ($url in @('http://127.0.0.1:5666/', 'http://127.0.0.1:5137/', 'http://127.0.0.1:5666/api/auth/code')) {
         $ready = $false
         for ($attempt = 0; $attempt -lt 8; $attempt++) {
-            & curl.exe --noproxy '*' --fail --silent --max-time 3 --output NUL $url
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            $response = & curl.exe --noproxy '*' --fail --silent --max-time 3 $url
+            if ($LASTEXITCODE -eq 0 -and ($response -join '').Trim().Length -gt 0) { $ready = $true; break }
             Start-Sleep -Seconds 2
         }
         if (-not $ready) { throw "No successful response from $url. Use -Action Status or -Action Logs." }
@@ -112,16 +147,25 @@ if ($Action -eq 'Config') {
     return
 }
 
-$dockerOS = & $docker info --format '{{.OSType}}'
-if ($LASTEXITCODE -ne 0 -or "$dockerOS".Trim() -ne 'linux') {
-    throw 'The Docker Linux engine is unavailable. Start Docker Desktop and wait for it to be ready.'
+if (-not (Test-DockerEngine)) {
+    if ($Action -eq 'Start') { Start-DockerEngine }
+    else { throw 'The Docker Linux engine is unavailable. Run the script with -Action Start to open Docker Desktop.' }
 }
 
 switch ($Action) {
     'Start' {
-        $buildMode = if ($SkipBuild) { '--no-build' } else { '--build' }
+        & (Join-Path $PSScriptRoot 'scripts/Sync-ProspectusSkillPackages.ps1')
         try {
-            Invoke-Compose -ComposeCommand @('up', '-d', $buildMode, '--wait', '--wait-timeout', "$WaitSeconds")
+            if (-not $SkipBuild) {
+                foreach ($component in @('financial-agent', 'backend', 'admin-web', 'user-web')) {
+                    $image = & $docker image ls --quiet "ruoyi-ai-local-${component}:latest"
+                    if ($LASTEXITCODE -ne 0) { throw "Could not inspect the $component image." }
+                    if (-not $image -or ($Build -and (-not $Service -or $component -in $Service))) {
+                        Invoke-Compose -ComposeCommand @('build', $component)
+                    }
+                }
+            }
+            Invoke-Compose -ComposeCommand @('up', '-d', '--no-build', '--wait', '--wait-timeout', "$WaitSeconds")
             Initialize-LocalObjectBucket
             Assert-FrontendsReady
         } catch {
@@ -132,7 +176,7 @@ switch ($Action) {
         Write-Host 'Admin web  http://127.0.0.1:5666'
         Write-Host 'User web   http://127.0.0.1:5137'
         Write-Host 'Backend    http://127.0.0.1:6039'
-        Write-Host 'MinIO      http://127.0.0.1:9090'
+        Write-Host 'MinIO      http://127.0.0.1:19090'
     }
     'Status' { Invoke-Compose -ComposeCommand @('ps', '-a') }
     'Logs' {

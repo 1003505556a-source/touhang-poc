@@ -45,7 +45,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     fi
 
 # 构建 workspace 依赖包（使用 turbo）
-RUN pnpm run build --filter="./packages/**"
+RUN pnpm exec turbo build --filter="./packages/**" --concurrency=2
 
 # 构建 web-antd 应用（直接构建，避免 turbo 过滤器问题）
 WORKDIR /app/apps/web-antd

@@ -27,6 +27,14 @@ public final class ProspectusContent {
         }
     }
 
-    public record Chapter(String id, String title, List<Block> blocks, boolean reviewed, Integer sourceRevision) { }
+    public record Chapter(String id, String title, List<Block> blocks, boolean reviewed, Integer sourceRevision,
+                          List<String> omittedBlockIds) {
+        public Chapter {
+            omittedBlockIds = omittedBlockIds == null ? List.of() : List.copyOf(omittedBlockIds);
+        }
+        public Chapter(String id, String title, List<Block> blocks, boolean reviewed, Integer sourceRevision) {
+            this(id, title, blocks, reviewed, sourceRevision, List.of());
+        }
+    }
 }
 
