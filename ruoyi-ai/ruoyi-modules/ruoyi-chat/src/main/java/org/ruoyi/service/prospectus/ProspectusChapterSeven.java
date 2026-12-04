@@ -140,6 +140,16 @@ final class ProspectusChapterSeven {
         return block.note() != null && block.note().startsWith(NOTE);
     }
 
+    static Chapter withSupplement(Chapter draft, Chapter layout, Block supplement) {
+        var slot = layout.blocks().stream().filter(block -> !block.heading() && !block.table()
+            && draft.omittedBlockIds().contains(block.id())).findFirst().orElse(null);
+        if (slot == null) return draft;
+        var blocks = new ArrayList<>(draft.blocks());
+        blocks.add(update(slot, supplement.text(), null, false, "", supplement.sources()));
+        return new Chapter(draft.id(), draft.title(), List.copyOf(blocks), false, draft.sourceRevision(),
+            draft.omittedBlockIds().stream().filter(id -> !id.equals(slot.id())).toList());
+    }
+
     private static Block update(Block block, String text, List<List<String>> rows, boolean missing, String note, List<String> refs) {
         return new Block(block.id(), block.kind(), text, rows, missing, NOTE + "：" + note, refs, block.outlineLevel());
     }

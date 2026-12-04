@@ -15,6 +15,17 @@ import java.util.List;
 public class ProspectusSkillController {
     private final ProspectusSkill skill;
 
+    @GetMapping("/chapters")
+    public R<List<ProspectusSkill.ChapterSkill>> chapters() {
+        return R.ok(skill.chapterSkills());
+    }
+
+    @PutMapping("/chapters/{chapter}")
+    public R<ProspectusSkill.ChapterSkill> saveChapter(@PathVariable String chapter,
+                                                       @RequestBody ProspectusSkill.ChapterSkillEdit edit) {
+        return R.ok(skill.saveChapterSkill(chapter, edit));
+    }
+
     @GetMapping("/versions")
     public R<List<ProspectusSkill.Version>> versions() {
         return R.ok(skill.versions());

@@ -23,6 +23,8 @@ services:
       - '127.0.0.1:5666:5666'
   user-web:
     cpus: 0.5
+    volumes:
+      - ../ruoyi-web-main/nginx.conf:/etc/nginx/templates/default.conf.template:ro
     ports: !override
       - '127.0.0.1:5137:5137'
   minio:

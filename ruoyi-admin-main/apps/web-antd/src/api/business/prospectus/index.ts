@@ -93,15 +93,6 @@ export const prospectusArchive = (id: Id, material: Id) =>
 export const prospectusRetry = (id: Id, material: Id) =>
   requestClient.post(projects + '/' + id + '/materials/' + material + '/retry');
 
-export interface ProspectusSkillChoice {
-  id: string;
-  name: string;
-  version: number;
-}
-
-export const prospectusSkills = () =>
-  requestClient.get<ProspectusSkillChoice[]>(root + '/skills');
-
 export const prospectusFinancialData = (id: Id) =>
   requestClient.get<Record<string, unknown>>(projects + '/' + id + '/financial-data');
 

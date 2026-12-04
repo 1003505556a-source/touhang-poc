@@ -581,7 +581,7 @@ public class ProspectusService {
     }
 
     public List<ProspectusSkill.Choice> skillChoices() {
-        return skill.choices();
+        return skill.choices().stream().filter(choice -> ProspectusImportedSkills.LATEST.equals(choice.id())).toList();
     }
 
     private byte[] templateBytes(long id) throws IOException {
@@ -780,6 +780,20 @@ public class ProspectusService {
                             var snapshot = ProspectusChapterSeven.read(evidence);
                             Chapter debt = snapshot == null ? null : ProspectusChapterSeven.fill(chapter, snapshot, row.materialRevision());
                             if (debt != null) {
+                                if (chapterRule.contains("\nSkill draft-cn-bond-chapter-seven-debt · V")
+                                    && !debt.omittedBlockIds().isEmpty()) {
+                                    var ledger = evidence.stream().filter(source -> snapshot.refs()
+                                        .contains(source.fileName() + " · " + source.location())).toList();
+                                    try {
+                                        var supplement = clientDraft.writeDisclosure(ProspectusClientDraft.DEBT,
+                                            "按本章规则补充一段有证据的境内债券说明，限于上传清单范围，避免重复主表。"
+                                                + "不要推断合并范围、境外债或实际兑付状态。",
+                                            ledger, chapterRule, model, usage -> progress(id, token, usage));
+                                        if (!supplement.isEmpty()) debt = ProspectusChapterSeven.withSupplement(debt, chapter, supplement.get(0));
+                                    } catch (RuntimeException error) {
+                                        log.warn("Prospectus debt supplement {} unavailable ({})", id, error.getClass().getSimpleName());
+                                    }
+                                }
                                 saveChapter(id, scope, token, debt, layout, elapsedBeforeRun + elapsed(started));
                                 return;
                             }

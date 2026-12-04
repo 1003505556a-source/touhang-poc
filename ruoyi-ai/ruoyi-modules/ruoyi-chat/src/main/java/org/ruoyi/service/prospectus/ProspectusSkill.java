@@ -32,6 +32,25 @@ public class ProspectusSkill {
     static final String RENEWAL_NAME = "2025续发募集说明书全文更新";
 
     public record Choice(String id, String name, int version, String scope) { }
+    public record ChapterSkill(String chapter, String code, String title, int version, String content) { }
+    public record ChapterSkillEdit(int version, String content) { }
+    private static final Map<String, String> CHAPTER_TITLES = Map.of(
+        "二", "第二章 · 风险提示及说明", "五", "第五章 · 发行人基本情况",
+        "六", "第六章 · 发行人主要财务状况", "七", "第七章 · 直接债务融资工具发行及偿还");
+
+    public List<ChapterSkill> chapterSkills() {
+        return ProspectusScope.NUMBERS.stream().map(this::chapterSkill).toList();
+    }
+
+    public ChapterSkill saveChapterSkill(String chapter, ChapterSkillEdit edit) {
+        return imported.saveChapterSkill(chapterSkill(chapter), edit);
+    }
+
+    private ChapterSkill chapterSkill(String chapter) {
+        String title = CHAPTER_TITLES.get(chapter);
+        if (title == null) throw new ServiceException("章节 Skill 不存在");
+        return imported.chapterSkill(chapter, title);
+    }
 
     public List<Choice> choices() {
         List<Version> versions = versions();
