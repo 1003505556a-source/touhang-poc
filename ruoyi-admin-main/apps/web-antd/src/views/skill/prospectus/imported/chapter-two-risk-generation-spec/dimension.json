@@ -1,0 +1,39 @@
+{
+  "skill_name": "chapter-two-risk-generation-spec",
+  "id": "chapter-two-risk-generation-spec",
+  "order": 20.0,
+  "title": "第二章 · 风险提示及说明生成逻辑规范",
+  "purpose": "依据本期材料识别投资风险及发行人风险，规范证据取用、风险表述、章节结构与质量复核。",
+  "page_keywords": [
+    "风险提示及说明",
+    "投资风险",
+    "财务风险",
+    "经营风险",
+    "管理风险",
+    "政策风险"
+  ],
+  "trigger_keywords": [
+    "第二章风险提示及说明",
+    "生成逻辑规范"
+  ],
+  "scope": [
+    "募集说明书第二章风险提示及说明"
+  ],
+  "evidence_sources": [
+    "募集说明书",
+    "财务报表及附注",
+    "发行条款",
+    "业务及尽调底稿"
+  ],
+  "metrics": [],
+  "formulas": [],
+  "required_outputs": [
+    "第二章风险提示及说明正文",
+    "质量自检结果"
+  ],
+  "output_checks": [
+    "核对章节骨架与编号",
+    "核对每项风险的证据、披露时点和财务指标口径"
+  ],
+  "resources": []
+}

@@ -1,0 +1,59 @@
+{
+  "skill_name": "draft-cn-bond-chapter-two-risk",
+  "id": "draft-cn-bond-chapter-two-risk",
+  "order": 8,
+  "title": "第二章 · 风险提示及说明",
+  "purpose": "依据本期证据筛选并量化发行人的财务、经营、管理和政策风险。",
+  "page_keywords": [
+    "投资风险",
+    "财务风险",
+    "经营风险",
+    "管理风险",
+    "政策风险"
+  ],
+  "trigger_keywords": [
+    "第二章 · 风险提示及说明",
+    "投资风险",
+    "财务风险",
+    "经营风险",
+    "管理风险",
+    "政策风险"
+  ],
+  "scope": [
+    "第二章 · 风险提示及说明"
+  ],
+  "evidence_sources": [
+    "审计报告",
+    "担保台账",
+    "受限资产台账",
+    "项目台账"
+  ],
+  "metrics": [
+    "受限资产余额",
+    "担保余额",
+    "有息债务余额"
+  ],
+  "formulas": [],
+  "required_outputs": [
+    "指定范围的撰写或复核结果",
+    "底稿来源定位"
+  ],
+  "output_checks": [
+    "核对披露期间与主体口径",
+    "核对关键字段的底稿依据"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "references/chapter-structure.md",
+    "references/drafting-rules.md",
+    "references/evidence-and-field-rules.md",
+    "references/poc-findings.md",
+    "references/quality-checks.md",
+    "references/regulatory-baseline.md",
+    "references/risk-taxonomy-and-triggers.md",
+    "references/workflow-and-gates.md",
+    "scripts/audit_risk_draft.py",
+    "scripts/extract_docx_chapter.py",
+    "scripts/validate_risk_manifest.py"
+  ]
+}

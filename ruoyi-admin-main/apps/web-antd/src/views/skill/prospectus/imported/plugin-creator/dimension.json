@@ -1,0 +1,44 @@
+{
+  "skill_name": "plugin-creator",
+  "id": "plugin-creator",
+  "order": 16,
+  "title": "插件创建",
+  "purpose": "创建 Codex 插件目录、清单和所需的配套文件。",
+  "page_keywords": [
+    "插件清单",
+    "目录结构",
+    "插件入口"
+  ],
+  "trigger_keywords": [
+    "插件创建",
+    "插件清单",
+    "目录结构",
+    "插件入口"
+  ],
+  "scope": [
+    "插件创建"
+  ],
+  "evidence_sources": [
+    "插件需求",
+    "清单规范"
+  ],
+  "metrics": [],
+  "formulas": [],
+  "required_outputs": [
+    "插件目录与清单"
+  ],
+  "output_checks": [
+    "按原始执行说明核对输出内容"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "assets/plugin-creator-small.svg",
+    "assets/plugin-creator.png",
+    "references/installing-and-updating.md",
+    "references/plugin-json-spec.md",
+    "scripts/create_basic_plugin.py",
+    "scripts/read_marketplace_name.py",
+    "scripts/update_plugin_cachebuster.py",
+    "scripts/validate_plugin.py"
+  ]
+}

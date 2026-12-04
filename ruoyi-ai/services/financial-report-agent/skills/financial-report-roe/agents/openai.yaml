@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报ROE分析"
+  short_description: "评估ROE水平与盈利韧性，按杜邦框架拆解净利率周转及杠杆驱动"
+  default_prompt: "使用 $financial-report-roe 进行ROE杜邦三因子拆解并评估收益质量。"

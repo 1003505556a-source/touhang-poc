@@ -1,0 +1,63 @@
+{
+  "skill_name": "draft-cn-bond-chapter-six",
+  "id": "draft-cn-bond-chapter-six",
+  "order": 10,
+  "title": "第六章 · 发行人主要财务状况",
+  "purpose": "按合并与母公司口径更新主表、债务和专项披露，复核期间与跨表勾稽。",
+  "page_keywords": [
+    "审计意见",
+    "合并范围",
+    "资产负债表",
+    "现金流量表",
+    "关联交易",
+    "受限资产"
+  ],
+  "trigger_keywords": [
+    "第六章 · 发行人主要财务状况",
+    "审计意见",
+    "合并范围",
+    "资产负债表",
+    "现金流量表",
+    "关联交易",
+    "受限资产"
+  ],
+  "scope": [
+    "第六章 · 发行人主要财务状况"
+  ],
+  "evidence_sources": [
+    "年度审计报告",
+    "中期财务报表",
+    "财报附注",
+    "专项台账"
+  ],
+  "metrics": [
+    "资产总额",
+    "负债合计",
+    "经营活动现金流量净额",
+    "有息债务"
+  ],
+  "formulas": [],
+  "required_outputs": [
+    "指定范围的撰写或复核结果",
+    "底稿来源定位"
+  ],
+  "output_checks": [
+    "核对披露期间与主体口径",
+    "核对关键字段的底稿依据"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "references/chapter-structure.md",
+    "references/narrative-and-formulas.md",
+    "references/quality-checks.md",
+    "references/regulatory-baseline.md",
+    "references/source-and-period-rules.md",
+    "references/table-rules.md",
+    "references/workflow-and-gates.md",
+    "scripts/audit_draft.py",
+    "scripts/extract_docx_chapter.py",
+    "scripts/inspect_xlsx.py",
+    "scripts/ocr_pdf_pages.py",
+    "scripts/validate_manifest.py"
+  ]
+}

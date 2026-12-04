@@ -1,0 +1,199 @@
+name: zhongruan-huateng-ai
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在.env配置MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ruoyi-ai}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ruoyi}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请在.env配置MINIO_ROOT_PASSWORD}
+      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-}
+      QWEN_API_KEY: ${QWEN_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+      - ../ruoyi-ai/docs/script/sql/update:/db-updates:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    networks: [app-net]
+
+  redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [app-net]
+
+  minio:
+    image: minio/minio:RELEASE.2024-05-28T17-19-04Z
+    restart: unless-stopped
+    command: server /data --console-address :9090
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ruoyi}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请在.env配置MINIO_ROOT_PASSWORD}
+    volumes:
+      - ./minio-data:/data
+    ports:
+      - "9000:9000"
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [app-net]
+
+  weaviate:
+    image: semitechnologies/weaviate:1.30.0
+    restart: unless-stopped
+    environment:
+      QUERY_DEFAULTS_LIMIT: 25
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      PERSISTENCE_DATA_PATH: /var/lib/weaviate
+      DEFAULT_VECTORIZER_MODULE: none
+      CLUSTER_HOSTNAME: node1
+    volumes:
+      - weaviate-data:/var/lib/weaviate
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/v1/.well-known/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+    networks: [app-net]
+
+  financial-agent:
+    build:
+      context: ../ruoyi-ai/services/financial-report-agent
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-mirrors.aliyun.com}
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-https://mirrors.aliyun.com/debian}
+        DEBIAN_SECURITY_MIRROR: ${DEBIAN_SECURITY_MIRROR:-https://mirrors.aliyun.com/debian-security}
+    restart: unless-stopped
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
+      DEFAULT_CHAT_MODEL: ${DEFAULT_CHAT_MODEL:-qwen3.5-122b-a10b}
+      QWEN_API_KEY: ${QWEN_API_KEY:-}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      QWEN_MODEL: ${QWEN_MODEL:-qwen3.5-122b-a10b}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-v4-flash}
+      ENABLE_OCR: "true"
+      ENABLE_VISION: ${ENABLE_VISION:-true}
+      VISION_MODEL: ${VISION_MODEL:-qwen3.5-122b-a10b}
+      VISION_MAX_PAGES: ${VISION_MAX_PAGES:-10}
+      VISION_RENDER_DPI: ${VISION_RENDER_DPI:-144}
+      VISION_MAX_IMAGE_BYTES: ${VISION_MAX_IMAGE_BYTES:-4194304}
+    volumes:
+      - ../ruoyi-ai/services/financial-report-agent/data:/app/data
+      - financial-agent-prompts:/app/prompts/financial-report
+    networks: [app-net]
+
+  backend:
+    build:
+      context: ../ruoyi-ai
+      dockerfile: Dockerfile.cloud
+      args:
+        UBUNTU_MIRROR: ${UBUNTU_MIRROR:-https://mirrors.aliyun.com/ubuntu}
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_DYNAMIC_PRIMARY: master
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-ruoyi-ai}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia%2FShanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME: root
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      REDISSON_SINGLE_SERVER_CONFIG_ADDRESS: redis://redis:6379
+      VECTOR_STORE_TYPE: weaviate
+      VECTOR_STORE_WEAVIATE_HOST: weaviate:8080
+      FINANCIAL_REPORT_AGENT_BASE_URL: http://financial-agent:8000
+      SYS_UPLOAD_PATH: /app/upload
+      PROSPECTUS_SKILLS_DIRECTORY: /app/prospectus-skills
+      CHAT_DEFAULT_MODEL: ${DEFAULT_CHAT_MODEL:-qwen3.5-122b-a10b}
+      INDUSTRY_FUND_OPTION_MCP_TOKEN: ${INDUSTRY_FUND_OPTION_MCP_TOKEN:?请在.env配置INDUSTRY_FUND_OPTION_MCP_TOKEN}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx2048m}
+    volumes:
+      - ../ruoyi-admin-main/apps/web-antd/src/views/skill/prospectus/imported:/app/prospectus-skills:ro
+      - backend-logs:/app/logs
+      - backend-upload:/app/upload
+    ports:
+      - "6039:6039"
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio: {condition: service_healthy}
+      weaviate: {condition: service_healthy}
+      financial-agent: {condition: service_healthy}
+    healthcheck:
+      # The application protects actuator with Basic Auth. A 401 still proves
+      # that Undertow is up and accepting requests, so don't fail on HTTP code.
+      test: ["CMD", "curl", "-sS", "-o", "/dev/null", "http://127.0.0.1:6039/actuator/health"]
+      interval: 20s
+      timeout: 8s
+      retries: 15
+      start_period: 90s
+    networks: [app-net]
+
+  admin-web:
+    build:
+      context: ../ruoyi-admin-main
+      dockerfile: apps/web-antd/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+        ALPINE_MIRROR: ${ALPINE_MIRROR:-https://mirrors.aliyun.com/alpine}
+    restart: unless-stopped
+    environment:
+      UPSTREAM_HOST: backend:6039
+    ports:
+      - "5666:5666"
+    depends_on:
+      backend: {condition: service_healthy}
+    networks: [app-net]
+
+  user-web:
+    build:
+      context: ../ruoyi-web-main
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_URL: ""
+        VITE_APP_ENV: production
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    restart: unless-stopped
+    environment:
+      UPSTREAM_URL: http://backend:6039
+    ports:
+      - "5137:5137"
+    depends_on:
+      backend: {condition: service_healthy}
+    networks: [app-net]
+
+networks:
+  app-net:
+
+volumes:
+  mysql-data:
+  redis-data:
+  weaviate-data:
+  backend-logs:
+  backend-upload:
+  financial-agent-prompts:

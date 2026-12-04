@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报资产运营效率"
+  short_description: "分析存货周转、应收应付匹配与产业链话语权，识别营运资金压力"
+  default_prompt: "使用 $financial-report-operating-efficiency 计算周转天数、应收应付比并扫描营运异常。"

@@ -1,0 +1,4 @@
+# Web 服务使用 Python 标准库；pypdf 提供解析回退，reportlab 生成分析报告 PDF。
+legacy-cgi>=2.6,<3
+pypdf>=5,<7
+reportlab>=4,<5

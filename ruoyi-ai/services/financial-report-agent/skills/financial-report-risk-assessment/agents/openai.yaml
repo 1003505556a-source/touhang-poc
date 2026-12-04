@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报风险提示"
+  short_description: "输出P1至P3风险矩阵、监测触发器与ST评级，服务投后预警跟踪"
+  default_prompt: "使用 $financial-report-risk-assessment 执行异常扫描、风险分级和ST风险分析判定。"

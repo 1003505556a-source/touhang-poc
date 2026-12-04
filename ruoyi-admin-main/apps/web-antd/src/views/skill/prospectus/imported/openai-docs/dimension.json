@@ -1,0 +1,53 @@
+{
+  "skill_name": "openai-docs",
+  "id": "openai-docs",
+  "order": 15,
+  "title": "OpenAI 产品与开发文档",
+  "purpose": "依据产品和开发文档解答配置、使用及故障排查问题。",
+  "page_keywords": [
+    "Codex",
+    "模型",
+    "配置",
+    "开发文档"
+  ],
+  "trigger_keywords": [
+    "OpenAI 产品与开发文档",
+    "Codex",
+    "模型",
+    "配置",
+    "开发文档"
+  ],
+  "scope": [
+    "OpenAI 产品与开发文档"
+  ],
+  "evidence_sources": [
+    "产品文档",
+    "本地配置"
+  ],
+  "metrics": [],
+  "formulas": [],
+  "required_outputs": [
+    "答复与来源"
+  ],
+  "output_checks": [
+    "按原始执行说明核对输出内容"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "assets/openai-small.svg",
+    "assets/openai.png",
+    "LICENSE.txt",
+    "references/codex-self-knowledge.md",
+    "references/latest-model.md",
+    "references/mcp-diagnostics.md",
+    "references/model-migration.md",
+    "references/model-selection.md",
+    "references/official-docs.md",
+    "references/prompting-guide.md",
+    "references/upgrade-guide.md",
+    "references/upgrading-to-gpt-5p6-sol.md",
+    "scripts/fetch-codex-manual.mjs",
+    "scripts/resolve-latest-model-info",
+    "scripts/resolve-latest-model-info.cjs"
+  ]
+}

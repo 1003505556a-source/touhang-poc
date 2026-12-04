@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报盈利能力"
+  short_description: "分析营收利润、毛净利率趋势及利润增长归因，识别核心经营驱动"
+  default_prompt: "使用 $financial-report-profitability 计算营收利润同比、利润率趋势与利润增量归因。"

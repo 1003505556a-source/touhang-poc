@@ -1,0 +1,60 @@
+{
+  "skill_name": "draft-cn-bond-chapter-seven-debt",
+  "id": "draft-cn-bond-chapter-seven-debt",
+  "order": 11,
+  "title": "第七章 · 债券发行及偿还情况",
+  "purpose": "核对发行人及主要子公司的境内外债券、存续余额与偿还状态。",
+  "page_keywords": [
+    "证券代码",
+    "起息日",
+    "到期日",
+    "存续余额",
+    "兑付公告",
+    "境外债券"
+  ],
+  "trigger_keywords": [
+    "第七章 · 债券发行及偿还情况",
+    "证券代码",
+    "起息日",
+    "到期日",
+    "存续余额",
+    "兑付公告",
+    "境外债券"
+  ],
+  "scope": [
+    "第七章 · 债券发行及偿还情况"
+  ],
+  "evidence_sources": [
+    "债务台账",
+    "审计附注",
+    "市场导出清单",
+    "兑付公告"
+  ],
+  "metrics": [
+    "发行规模",
+    "当前余额",
+    "实际偿还金额"
+  ],
+  "formulas": [],
+  "required_outputs": [
+    "指定范围的撰写或复核结果",
+    "底稿来源定位"
+  ],
+  "output_checks": [
+    "核对披露期间与主体口径",
+    "核对关键字段的底稿依据"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "references/field-and-table-rules.md",
+    "references/poc-findings.md",
+    "references/quality-checks.md",
+    "references/regulatory-baseline.md",
+    "references/scope-and-date-rules.md",
+    "references/source-and-reconciliation.md",
+    "references/workflow-and-gates.md",
+    "scripts/extract_docx_section.py",
+    "scripts/normalize_bond_ledger.py",
+    "scripts/validate_bond_manifest.py"
+  ]
+}

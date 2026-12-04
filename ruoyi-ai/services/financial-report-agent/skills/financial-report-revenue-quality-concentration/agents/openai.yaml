@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报收入质量与客户集中度"
+  short_description: "计算收入结构与客户集中度，评估增长含金量、客户依赖和订单可见性"
+  default_prompt: "使用 $financial-report-revenue-quality-concentration 分析收入质量、客户集中度与订单可见性。"

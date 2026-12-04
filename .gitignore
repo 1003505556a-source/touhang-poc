@@ -1,0 +1,7 @@
+.DS_Store
+.idea/
+output/
+*.tar.gz
+
+# Runtime data must stay outside source control and deployment sync.
+cloud-deploy/minio-data/

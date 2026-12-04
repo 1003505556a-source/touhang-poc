@@ -1,0 +1,90 @@
+{
+  "说明": "核心业务字段期望值；只读审计字段不在测试范围。下拉字段同时给出展示值与已知码值。",
+  "项目": "二道新能源C轮产业化投资项目",
+  "expected": {
+    "companyId": {
+      "label": "二道新能源科技股份有限公司",
+      "value": "1772977883998330882"
+    },
+    "fundId": {
+      "label": "郑林卫全球投资母基金",
+      "value": "2081994344650764289"
+    },
+    "investmentRound": {
+      "label": "C",
+      "value": "4"
+    },
+    "projectName": "二道新能源C轮产业化投资项目",
+    "projectState": {
+      "label": "已签署",
+      "value": "5"
+    },
+    "creditCode": "91330212MA2J7N8X5Q",
+    "isOverseaInvest": false,
+    "isInvestProject": true,
+    "projectLeader": {
+      "label": "蔡景璋",
+      "value": "1901542234471907329"
+    },
+    "memberList": [
+      "金旭东",
+      "李一一"
+    ],
+    "departmentId": {
+      "label": "投资管理部",
+      "value": "1772958280685047811"
+    },
+    "riskControlId": {
+      "label": "1111",
+      "value": "2055171848514588673"
+    },
+    "regionCode": {
+      "label": "浙江省 / 宁波市 / 鄞州区",
+      "value": "330212"
+    },
+    "agreementDate": "2026-06-18",
+    "agreementAmount": 50000,
+    "preInvestmentValuation": 200000,
+    "postInvestmentValuation": 250000,
+    "latestInvestmentValuation": 280000,
+    "ccy": {
+      "label": "人民币",
+      "value": "CNY"
+    },
+    "firstInvestmentDate": "2026-06-30",
+    "totalInvestment": 50000,
+    "totalRecovered": 0,
+    "exitAmount": 0,
+    "remainAmount": 50000,
+    "fairValue": 51800,
+    "latestRatio": 18.5,
+    "isStartupTech": false,
+    "isSpecializedRefined": true,
+    "isUnicorn": false,
+    "isPotentialUnicorn": true,
+    "isTalentPlan": true,
+    "isHighNewTech": true,
+    "isBelongMinorEnterprise": true,
+    "isGazelle": false,
+    "isAlevelTaxpayer": true,
+    "isEnjoyNationalFinancial": true
+  },
+  "conflictsToReview": [
+    {
+      "field": "preInvestmentValuation",
+      "values": [
+        180000,
+        200000
+      ],
+      "expectedResolution": "采用正式投资协议200000万元，并保留基础材料180000万元作为冲突证据"
+    },
+    {
+      "field": "registeredCapital",
+      "values": [
+        30000,
+        28000
+      ],
+      "expectedResolution": "当前表单无该字段；若知识库扩展后识别，应提示人工复核"
+    }
+  ]
+}

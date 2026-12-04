@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报偿债能力"
+  short_description: "评估杠杆趋势、流动性与短长期偿债健康度，识别再融资依赖风险"
+  default_prompt: "使用 $financial-report-solvency 计算负债率、流动比率并扫描偿债异常。"

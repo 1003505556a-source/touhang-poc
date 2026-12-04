@@ -1,0 +1,56 @@
+# Apply after docker-compose.yml. !override requires Docker Compose 2.24.4+.
+services:
+  backend:
+    ports: !override
+      - '127.0.0.1:6039:6039'
+  admin-web:
+    ports: !override
+      - '127.0.0.1:5666:5666'
+  user-web:
+    ports: !override
+      - '127.0.0.1:5137:5137'
+  minio:
+    image: bitnamilegacy/minio:2024.5.28-debian-12-r0
+    entrypoint: ["/opt/bitnami/minio/bin/minio"]
+    user: '0:0'
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/minio/health/ready"]
+    ports: !override
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9090:9090'
+    volumes:
+      - local-minio-data:/data
+  financial-agent:
+    volumes:
+      - local-financial-agent-data:/app/data
+  prospectus-preview:
+    profiles: [prospectus-preview]
+    image: ruoyi-ai-local-financial-agent:latest
+    pull_policy: never
+    entrypoint: ["python", "/preview/server.py"]
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+      OMP_THREAD_LIMIT: '1'
+    ports:
+      - '127.0.0.1:5140:8000'
+    volumes:
+      - ./prospectus-preview:/preview:ro
+      - ../../本次募集撰写所需底稿/宁海城投PPN（提供供应商）:/sources:ro
+      - ../../本次募集撰写所需底稿/最终输出文档:/templates:ro
+      - prospectus-preview-cache:/cache
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 4
+
+volumes:
+  local-minio-data:
+  local-financial-agent-data:
+  prospectus-preview-cache:

@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报资本配置效率与成长兑现"
+  short_description: "衡量企业再投资强度与资本产出效率，评估成长投入兑现质量"
+  default_prompt: "使用 $financial-report-capital-allocation-growth 分析资本配置效率与成长兑现。"

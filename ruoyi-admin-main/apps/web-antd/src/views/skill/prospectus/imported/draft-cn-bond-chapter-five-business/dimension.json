@@ -1,0 +1,68 @@
+{
+  "skill_name": "draft-cn-bond-chapter-five-business",
+  "id": "draft-cn-bond-chapter-five-business",
+  "order": 9,
+  "title": "第五章 · 发行人基本情况与主营业务",
+  "purpose": "更新发行人沿革、股权治理、业务板块、项目和经营情况，核对收入成本构成。",
+  "page_keywords": [
+    "历史沿革",
+    "实际控制人",
+    "主营业务",
+    "营业收入",
+    "营业成本",
+    "毛利率"
+  ],
+  "trigger_keywords": [
+    "第五章 · 发行人基本情况与主营业务",
+    "历史沿革",
+    "实际控制人",
+    "主营业务",
+    "营业收入",
+    "营业成本",
+    "毛利率"
+  ],
+  "scope": [
+    "第五章 · 发行人基本情况与主营业务"
+  ],
+  "evidence_sources": [
+    "工商登记",
+    "公司章程",
+    "审计附注",
+    "项目台账"
+  ],
+  "metrics": [
+    "营业收入",
+    "营业成本",
+    "毛利润",
+    "毛利率"
+  ],
+  "formulas": [
+    "毛利润＝营业收入－营业成本",
+    "毛利率＝毛利润／营业收入×100%"
+  ],
+  "required_outputs": [
+    "指定范围的撰写或复核结果",
+    "底稿来源定位"
+  ],
+  "output_checks": [
+    "核对披露期间与主体口径",
+    "核对关键字段的底稿依据"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "references/business-analysis.md",
+    "references/business-tables.md",
+    "references/chapter-structure.md",
+    "references/corporate-fields.md",
+    "references/poc-findings.md",
+    "references/projects-region-industry.md",
+    "references/quality-checks.md",
+    "references/regulatory-baseline.md",
+    "references/source-and-currentness.md",
+    "references/workflow-and-gates.md",
+    "scripts/audit_chapter_five_draft.py",
+    "scripts/build_business_tables.py",
+    "scripts/extract_docx_chapter.py",
+    "scripts/validate_chapter_five_manifest.py"
+  ]
+}

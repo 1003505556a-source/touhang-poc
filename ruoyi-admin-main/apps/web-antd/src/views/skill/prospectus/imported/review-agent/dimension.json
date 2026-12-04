@@ -1,0 +1,38 @@
+{
+  "skill_name": "review-agent",
+  "id": "review-agent",
+  "order": 17,
+  "title": "代码变更审阅",
+  "purpose": "检查指定代码变更并报告可定位、可操作的问题。",
+  "page_keywords": [
+    "代码差异",
+    "提交",
+    "缺陷",
+    "回归"
+  ],
+  "trigger_keywords": [
+    "代码变更审阅",
+    "代码差异",
+    "提交",
+    "缺陷",
+    "回归"
+  ],
+  "scope": [
+    "代码变更审阅"
+  ],
+  "evidence_sources": [
+    "变更差异",
+    "相关源码"
+  ],
+  "metrics": [],
+  "formulas": [],
+  "required_outputs": [
+    "审阅发现"
+  ],
+  "output_checks": [
+    "按原始执行说明核对输出内容"
+  ],
+  "resources": [
+    "agents/openai.yaml"
+  ]
+}

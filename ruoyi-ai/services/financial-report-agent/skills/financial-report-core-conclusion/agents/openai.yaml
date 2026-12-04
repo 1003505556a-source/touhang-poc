@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报核心结论"
+  short_description: "通过综合打分器，提炼企业业绩、财务质量、关键矛盾及十分制综合评分。"
+  default_prompt: "Use $financial-report-core-conclusion to execute this financial-report analysis dimension."

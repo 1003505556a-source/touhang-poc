@@ -1,0 +1,42 @@
+{
+  "skill_name": "skill-installer",
+  "id": "skill-installer",
+  "order": 19,
+  "title": "Skill 安装",
+  "purpose": "列出可安装的 Skill，或从指定目录和仓库安装 Skill。",
+  "page_keywords": [
+    "技能目录",
+    "GitHub",
+    "安装路径"
+  ],
+  "trigger_keywords": [
+    "Skill 安装",
+    "技能目录",
+    "GitHub",
+    "安装路径"
+  ],
+  "scope": [
+    "Skill 安装"
+  ],
+  "evidence_sources": [
+    "仓库路径",
+    "技能清单"
+  ],
+  "metrics": [],
+  "formulas": [],
+  "required_outputs": [
+    "安装结果或可用清单"
+  ],
+  "output_checks": [
+    "按原始执行说明核对输出内容"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "assets/skill-installer-small.svg",
+    "assets/skill-installer.png",
+    "LICENSE.txt",
+    "scripts/github_utils.py",
+    "scripts/install-skill-from-github.py",
+    "scripts/list-skills.py"
+  ]
+}

@@ -1,0 +1,1239 @@
+package org.ruoyi.service.chat.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import dev.langchain4j.agentic.AgenticServices;
+import dev.langchain4j.agentic.supervisor.SupervisorAgent;
+import dev.langchain4j.agentic.supervisor.SupervisorResponseStrategy;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.AudioContent;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ImageContent;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.data.message.VideoContent;
+import dev.langchain4j.mcp.McpToolProvider;
+import dev.langchain4j.mcp.client.DefaultMcpClient;
+import dev.langchain4j.mcp.client.McpClient;
+import dev.langchain4j.mcp.client.transport.McpTransport;
+import dev.langchain4j.mcp.client.transport.stdio.StdioMcpTransport;
+import dev.langchain4j.memory.chat.MessageWindowChatMemory;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.response.PartialThinking;
+import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import dev.langchain4j.rag.content.Content;
+import dev.langchain4j.rag.content.retriever.ContentRetriever;
+import dev.langchain4j.service.tool.ToolProvider;
+import dev.langchain4j.skills.FileSystemSkill;
+import dev.langchain4j.skills.FileSystemSkillLoader;
+import dev.langchain4j.skills.shell.ShellSkills;
+import dev.langchain4j.rag.AugmentationRequest;
+import dev.langchain4j.rag.AugmentationResult;
+import dev.langchain4j.rag.DefaultRetrievalAugmentor;
+import dev.langchain4j.rag.RetrievalAugmentor;
+import dev.langchain4j.rag.query.Metadata;
+import dev.langchain4j.rag.query.Query;
+import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
+import org.ruoyi.agent.ChartGenerationAgent;
+import org.ruoyi.agent.ChitChatAgent;
+import org.ruoyi.agent.EchartsAgent;
+import org.ruoyi.agent.SkillsAgent;
+import org.ruoyi.agent.SqlAgent;
+import org.ruoyi.agent.WebSearchAgent;
+import org.ruoyi.agent.tool.ExecuteSqlQueryTool;
+import org.ruoyi.agent.tool.QueryAllTablesTool;
+import org.ruoyi.agent.tool.QueryTableSchemaTool;
+import org.ruoyi.common.chat.base.ThreadContext;
+import org.ruoyi.common.chat.domain.dto.request.ChatFileInput;
+import org.ruoyi.common.chat.domain.dto.request.ChatImageInput;
+import org.ruoyi.common.chat.domain.dto.request.ChatRequest;
+import org.ruoyi.common.chat.domain.dto.request.WorkFlowRunner;
+import org.ruoyi.common.chat.domain.bo.chat.ChatMessageBo;
+import org.ruoyi.common.chat.domain.vo.chat.ChatMessageVo;
+import org.ruoyi.common.chat.domain.vo.chat.ChatModelVo;
+import org.ruoyi.common.chat.enums.RoleType;
+import org.ruoyi.common.chat.service.chat.IChatModelService;
+import org.ruoyi.common.chat.service.chat.IChatService;
+import org.ruoyi.common.chat.service.workFlow.IWorkFlowStarterService;
+import org.ruoyi.common.core.utils.ObjectUtils;
+import org.ruoyi.common.core.utils.StringUtils;
+import org.ruoyi.common.satoken.utils.LoginHelper;
+import org.ruoyi.common.sse.core.SseEmitterManager;
+import org.ruoyi.common.sse.utils.SseMessageUtils;
+import org.ruoyi.common.trace.config.TraceProperties;
+import org.ruoyi.common.trace.constant.TraceConstants;
+import org.ruoyi.common.trace.core.DefaultTraceStreamSpan;
+import org.ruoyi.common.trace.core.TraceContext;
+import org.ruoyi.common.trace.core.TraceScope;
+import org.ruoyi.common.trace.core.TraceStreamSpan;
+import org.ruoyi.common.trace.domain.TraceNode;
+import org.ruoyi.common.trace.domain.TraceRun;
+import org.ruoyi.common.trace.service.TraceRecordService;
+import org.ruoyi.common.trace.util.TracePayloadUtils;
+import org.ruoyi.config.agent.SkillsPathResolver;
+import org.ruoyi.domain.bo.vector.QueryVectorBo;
+import org.ruoyi.domain.vo.agent.AgentVo;
+import org.ruoyi.domain.vo.knowledge.KnowledgeInfoVo;
+import org.ruoyi.factory.ChatServiceFactory;
+import org.ruoyi.mcp.service.core.LangChain4jMcpToolProviderService;
+import org.ruoyi.observability.*;
+import org.ruoyi.service.agent.IAgentService;
+import org.ruoyi.service.chat.AbstractChatService;
+import org.ruoyi.service.chat.ChatAttachmentExtractor;
+import org.ruoyi.service.chat.IChatMessageService;
+import org.ruoyi.service.chat.PythonModelGateway;
+import org.ruoyi.service.chat.impl.memory.PersistentChatMemoryStore;
+import org.ruoyi.service.financialreport.FinancialReportAgentGateway;
+import org.ruoyi.service.knowledge.IKnowledgeInfoService;
+import org.ruoyi.service.retrieval.KnowledgeRetrievalService;
+import org.ruoyi.service.knowledge.retriever.CustomVectorRetriever;
+import org.ruoyi.argtrace.RagTraceNodeTypes;
+import org.ruoyi.argtrace.RagTracePayloadBuilder;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * 聊天服务门面层
+ * <p>
+ * 作为统一入口，负责：
+ * 1. 构建对话上下文
+ * 2. 路由到对应的处理器
+ *
+ * @author ageerle@163.com
+ * @date 2025/12/13
+ */
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class ChatServiceFacade implements IChatService {
+
+    private static final Integer DEFAULT_MAX_MESSAGES = 20;
+    private static final int MAX_CHAT_IMAGES = 4;
+    private static final int MAX_IMAGE_BASE64_LENGTH = 12 * 1024 * 1024;
+    private static final int MAX_CHAT_FILES = 6;
+    private static final int MAX_FILE_BASE64_LENGTH = 36 * 1024 * 1024;
+    private static final int MAX_TOTAL_FILE_BASE64_LENGTH = 56 * 1024 * 1024;
+    private static final List<String> SUPPORTED_IMAGE_MIME_TYPES = List.of(
+        "image/png", "image/jpeg", "image/webp", "image/gif"
+    );
+
+    private final IChatModelService chatModelService;
+
+    private final ChatServiceFactory chatServiceFactory;
+
+    private final IKnowledgeInfoService knowledgeInfoService;
+
+    private final KnowledgeRetrievalService knowledgeRetrievalService;
+
+    private final SseEmitterManager sseEmitterManager;
+
+    private final IChatMessageService chatMessageService;
+
+    private final ChatAttachmentExtractor chatAttachmentExtractor;
+
+    private final FinancialReportAgentGateway documentGateway;
+
+    private final PythonModelGateway pythonModelGateway;
+
+    private final IWorkFlowStarterService workFlowStarterService;
+
+
+    private final IAgentService agentService;
+
+    private final LangChain4jMcpToolProviderService langChain4jMcpToolProviderService;
+
+    private final TraceRecordService traceRecordService;
+
+    private final TraceProperties traceProperties;
+
+    /**
+     * 内存实例缓存，避免同一会话重复创建
+     * Key: sessionId, Value: MessageWindowChatMemory实例
+     */
+    private static final Map<Object, MessageWindowChatMemory> memoryCache = new ConcurrentHashMap<>();
+
+
+
+    /**
+     * 统一聊天入口 - SSE流式响应
+     *
+     * @param chatRequest 聊天请求
+     * @return SseEmitter
+     */
+    public SseEmitter sseChat(ChatRequest chatRequest) {
+        Long userId = LoginHelper.getUserId();
+        String tokenValue = StpUtil.getTokenValue();
+
+        boolean workflowMode = Boolean.TRUE.equals(chatRequest.getEnableWorkFlow());
+        boolean agentMode = chatRequest.getAgentId() != null;
+        validateChatImages(chatRequest);
+        validateChatFiles(chatRequest);
+        if (workflowMode && agentMode) {
+            throw new IllegalArgumentException("对话模式参数冲突：工作流和智能体不能同时启用");
+        }
+
+        if (workflowMode && hasAnyAttachments(chatRequest)) {
+            throw new IllegalArgumentException("当前工作流暂不支持聊天附件，请切换到模型或智能体对话");
+        }
+
+        String attachmentContext = chatAttachmentExtractor.extract(chatRequest.getFiles());
+        if (StringUtils.isNotBlank(chatRequest.getDocumentId())) {
+            String parsedContext = documentGateway.documentContext(
+                chatRequest.getDocumentId(), chatRequest.getSessionId(), chatRequest.getContent()
+            );
+            attachmentContext = StringUtils.isBlank(attachmentContext)
+                ? parsedContext
+                : attachmentContext + "\n\n" + parsedContext;
+        }
+        chatRequest.setAttachmentContext(attachmentContext);
+        chatRequest.setImageContext(chatAttachmentExtractor.extractImages(
+            chatRequest.getImages(), chatRequest.getContent()
+        ));
+
+        // 工作流模式。工作流引擎负责创建并持有自己的 SSE，必须在普通聊天连接创建前路由。
+        if (workflowMode) {
+            chatMessageService.saveChatMessage(
+                userId,
+                chatRequest.getSessionId(),
+                chatRequest.getContent(),
+                RoleType.USER.getName(),
+                chatRequest.getModel()
+            );
+            return handleWorkflowChat(chatRequest);
+        }
+
+        // 智能体解析：传入 agentId 时按智能体绑定的模型覆盖 model 字段
+        AgentVo agentVo = null;
+        if (agentMode) {
+            agentVo = agentService.queryById(chatRequest.getAgentId());
+            if (agentVo == null) {
+                throw new IllegalArgumentException("智能体不存在: " + chatRequest.getAgentId());
+            }
+            if (agentVo != null && agentVo.getModelId() != null) {
+                ChatModelVo agentModel = chatModelService.queryById(agentVo.getModelId());
+                if (agentModel == null) {
+                    throw new IllegalArgumentException("智能体绑定的模型不存在: " + agentVo.getModelId());
+                }
+                chatRequest.setModel(agentModel.getModelName());
+            }
+        }
+
+        if (StringUtils.isBlank(chatRequest.getModel())) {
+            throw new IllegalArgumentException(
+                agentVo == null ? "对话模式必须指定模型" : "智能体未绑定模型，且请求未提供回退模型"
+            );
+        }
+
+        // 根据模型名称查询完整配置
+        ChatModelVo chatModelVo = chatModelService.selectModelByName(chatRequest.getModel());
+        if (chatModelVo == null) {
+            throw new IllegalArgumentException("模型不存在: " + chatRequest.getModel());
+        }
+
+        // 对话和智能体模式共用按会话隔离的 SSE。
+        SseEmitter emitter = sseEmitterManager.connect(String.valueOf(chatRequest.getSessionId()));
+
+        // 构建上下文消息列表（系统提示词 + 历史消息 + 当前用户消息）
+        List<ChatMessage> contextMessages = buildContextMessages(chatRequest, agentVo);
+
+        chatRequest.setEmitter(emitter);
+        chatRequest.setUserId(userId);
+        chatRequest.setTokenValue(tokenValue);
+        chatRequest.setChatModelVo(chatModelVo);
+        chatRequest.setContextMessages(contextMessages);
+
+        // 保存用户消息
+        chatMessageService.saveChatMessage(userId, chatRequest.getSessionId(), chatRequest.getContent(), RoleType.USER.getName(), chatRequest.getModel());
+
+        TraceRunHandle traceRun = startRagTraceRun(chatRequest, userId);
+
+        // 智能体和普通对话互斥：有 agentId 为智能体，否则为普通模型对话。
+        if (agentVo != null && !hasChatImages(chatRequest) && !hasNativeMediaFiles(chatRequest)) {
+            log.info("处理智能体对话,会话:{},agentId:{}", chatRequest.getSessionId(), chatRequest.getAgentId());
+            return handleAgentChat(chatRequest, agentVo, traceRun);
+        }
+        if (agentVo != null) {
+            // Supervisor 当前只接收纯文本；图片请求直接交给智能体绑定模型，同时保留智能体系统提示词。
+            log.info("智能体多模态对话直连绑定模型,会话:{},agentId:{},图片数:{},文件数:{}",
+                chatRequest.getSessionId(), chatRequest.getAgentId(),
+                chatRequest.getImages() == null ? 0 : chatRequest.getImages().size(),
+                chatRequest.getFiles() == null ? 0 : chatRequest.getFiles().size());
+        }
+        log.info("处理普通对话,会话:{},模型:{}", chatRequest.getSessionId(), chatRequest.getModel());
+        return handleModelChat(chatRequest, traceRun);
+    }
+
+    /**
+     * 工作流模式。工作流运行时负责 SSE、节点执行和结束事件。
+     */
+    private SseEmitter handleWorkflowChat(ChatRequest chatRequest) {
+        WorkFlowRunner runner = chatRequest.getWorkFlowRunner();
+        if (ObjectUtils.isEmpty(runner) || StringUtils.isBlank(runner.getUuid())) {
+            throw new IllegalArgumentException("工作流模式必须提供 workFlowRunner.uuid");
+        }
+        log.info("处理工作流对话,会话:{},workflowUuid:{}", chatRequest.getSessionId(), runner.getUuid());
+        return workFlowStarterService.streaming(
+            ThreadContext.getCurrentUser(),
+            runner.getUuid(),
+            runner.getInputs() == null ? List.of() : runner.getInputs(),
+            chatRequest.getSessionId()
+        );
+    }
+
+    /**
+     * 普通对话模式：直接调用选定模型，不装配 Supervisor、MCP、Skills 或专业子 Agent。
+     */
+    private SseEmitter handleModelChat(ChatRequest chatRequest, TraceRunHandle traceRun) {
+        List<ChatMessage> messages = buildModelChatMessages(chatRequest);
+
+        TraceStreamSpan llmSpan = null;
+        try (TraceScope ignored = openTraceScope(traceRun, chatRequest.getUserId())) {
+            llmSpan = startLlmCallSpan(traceRun, chatRequest, "handleModelChat");
+            pythonModelGateway.stream(
+                chatRequest, messages, createModelChatResponseHandler(chatRequest, traceRun, llmSpan)
+            );
+        } catch (Exception e) {
+            if (llmSpan != null) {
+                llmSpan.finishError(e);
+                llmSpan.detach();
+            }
+            finishTraceRun(traceRun, TraceConstants.STATUS_ERROR, e);
+            SseMessageUtils.sendError(String.valueOf(chatRequest.getSessionId()), e.getMessage());
+            SseMessageUtils.completeConnection(String.valueOf(chatRequest.getSessionId()));
+            log.error("普通对话执行失败", e);
+        }
+        return chatRequest.getEmitter();
+    }
+
+    /**
+     * 智能体对话模式：构建 Supervisor 多 Agent 编排并异步执行，结果通过 SSE 推送。
+     *
+     * @param chatRequest 聊天请求
+     * @param agentVo    智能体配置
+     */
+    private SseEmitter handleAgentChat(ChatRequest chatRequest, AgentVo agentVo, TraceRunHandle traceRun) {
+        ChatModelVo chatModelVo = chatRequest.getChatModelVo();
+
+        // 配置监督者模型：统一按 providerCode 走对应 AbstractChatService.buildChatModel，
+        // 兼容 ZhiPu/QianWen/Ollama/Dify/Coze/CustomApi 等非 OpenAI 协议；默认实现为 OpenAI 兼容。
+        AbstractChatService chatService = chatServiceFactory.getOriginalService(chatModelVo.getProviderCode());
+        ChatModel plannerModel = chatService.buildChatModel(chatModelVo);
+
+        Long userId = chatRequest.getUserId();
+        String sessionId = String.valueOf(chatRequest.getSessionId());
+
+        // 工具装配：智能体有关联工具ID时按ID装配，否则回退到原有硬编码 MCP 客户端
+        ToolProvider toolProvider;
+        if (agentVo != null && agentVo.getMcpToolIds() != null && !agentVo.getMcpToolIds().isEmpty()) {
+            toolProvider = langChain4jMcpToolProviderService.getToolProvider(agentVo.getMcpToolIds());
+        } else {
+            toolProvider = buildDefaultMcpToolProvider(sessionId);
+        }
+
+        // Skills 装配：智能体有勾选技能名时按名过滤磁盘 skills，否则加载全部
+        ShellSkills skills = buildShellSkills(agentVo);
+
+        // 构建子 Agent
+        WebSearchAgent searchAgent  = AgenticServices.agentBuilder(WebSearchAgent.class)
+            .chatModel(plannerModel)
+            .toolProvider(toolProvider)
+            .listener(new MyAgentListener())
+            .build();
+
+        // SkillsAgent：仅当有可用 skills 时才注入 systemMessage + toolProvider
+        var skillsAgentBuilder = AgenticServices.agentBuilder(SkillsAgent.class)
+            .chatModel(plannerModel);
+        if (skills != null) {
+            skillsAgentBuilder
+                .systemMessage("You have access to the following skills:\n" + skills.formatAvailableSkills()
+                    + "\nWhen the user's request relates to one of these skills, activate it first using the `activate_skill` tool before proceeding.")
+                .toolProvider(skills.toolProvider());
+        }
+        SkillsAgent skillsAgent = skillsAgentBuilder.build();
+
+        // 构建子 Agent 3: SqlAgent - 负责数据库查询
+        SqlAgent sqlAgent = AgenticServices.agentBuilder(SqlAgent.class)
+            .chatModel(plannerModel)
+            .tools(new QueryAllTablesTool(), new QueryTableSchemaTool(), new ExecuteSqlQueryTool())
+            .listener(new MyAgentListener())
+            .build();
+
+        // 构建子 Agent 4: ChartGenerationAgent - 负责图表生成
+        ChartGenerationAgent chartGenerationAgent = AgenticServices.agentBuilder(ChartGenerationAgent.class)
+            .chatModel(plannerModel)
+            .listener(new MyAgentListener())
+            .build();
+
+        // 构建子 Agent 5: EchartsAgent - 负责数据可视化（结合 SQL 查询生成 Echarts 图表）
+        EchartsAgent echartsAgent = AgenticServices.agentBuilder(EchartsAgent.class)
+            .chatModel(plannerModel)
+            .tools(new QueryAllTablesTool(), new QueryTableSchemaTool(), new ExecuteSqlQueryTool())
+            .listener(new MyAgentListener())
+            .build();
+
+        // 构建子 Agent 6: ChitChatAgent - 简单闲聊兜底,避免无子 Agent 可用时 supervisor 空转
+        ChitChatAgent chitChatAgent = AgenticServices.agentBuilder(ChitChatAgent.class)
+            .chatModel(plannerModel)
+            .build();
+
+        // 构建监督者 Agent - 管理多个子 Agent
+        var supervisorBuilder = AgenticServices.supervisorBuilder()
+            .chatModel(plannerModel)
+            .subAgents(skillsAgent, searchAgent, sqlAgent, chartGenerationAgent, echartsAgent, chitChatAgent)
+            .supervisorContext("仅当请求是问候或简单闲聊、不需要任何数据、搜索、技能或图表时,才使用 chitChatAgent;"
+                + "其余情况必须使用对应的专业 Agent")
+            .responseStrategy(SupervisorResponseStrategy.LAST);
+        SupervisorAgent supervisor = supervisorBuilder.build();
+
+        // 知识库增强：智能体绑定了知识库时，对 supervisor 输入做一次 RAG 增强（全程唯一一次检索）
+        String augmentedInput = augmentAgentInput(chatRequest, agentVo);
+        // 组装最终 prompt：系统提示词 → 多轮历史 → RAG 增强后的当前提问
+        StringBuilder promptBuilder = new StringBuilder();
+        if (agentVo != null && StringUtils.isNotBlank(agentVo.getSystemPrompt())) {
+            promptBuilder.append(agentVo.getSystemPrompt()).append("\n\n");
+        }
+        String historyText = formatHistoryMessages(chatRequest.getContextMessages(), chatRequest.getContent());
+        if (StringUtils.isNotBlank(historyText)) {
+            promptBuilder.append("以下是本次会话的历史对话，请结合上下文理解用户最新提问：\n")
+                .append(historyText).append("\n\n");
+        }
+        promptBuilder.append(augmentedInput);
+        if (StringUtils.isNotBlank(chatRequest.getAttachmentContext())) {
+            promptBuilder.append("\n\n以下是本轮新上传的附件内容，请优先据此回答，不要误用历史文件：")
+                .append(chatRequest.getAttachmentContext());
+        }
+        String prompt = promptBuilder.toString();
+
+        // 异步执行 supervisor，避免阻塞 HTTP 请求线程导致 SSE 事件被缓冲
+        CompletableFuture.runAsync(() -> {
+            TraceStreamSpan llmSpan = null;
+            try (TraceScope ignored = openTraceScope(traceRun, userId)) {
+                llmSpan = startLlmCallSpan(traceRun, chatRequest, "handleAgentChat");
+                String result = supervisor.invoke(prompt);
+                SseMessageUtils.sendContent(sessionId, result);
+                SseMessageUtils.sendDone(sessionId);
+                // 保存助手回复到数据库（智能体对话为默认路径后，需在此落库以保留历史）
+                if (StringUtils.isNotBlank(result)) {
+                    chatMessageService.saveChatMessage(userId, chatRequest.getSessionId(),
+                        result, RoleType.ASSISTANT.getName(), chatRequest.getModel());
+                }
+                if (llmSpan != null) {
+                    llmSpan.finishSuccess(RagTracePayloadBuilder.streamOutputSummary(
+                        result == null ? 0 : result.length()));
+                }
+                finishTraceRun(traceRun, TraceConstants.STATUS_SUCCESS, null);
+            } catch (Exception e) {
+                if (llmSpan != null) {
+                    llmSpan.finishError(e);
+                }
+                finishTraceRun(traceRun, TraceConstants.STATUS_ERROR, e);
+                log.error("Supervisor 执行失败", e);
+                SseMessageUtils.sendError(sessionId, e.getMessage());
+            } finally {
+                if (llmSpan != null) {
+                    llmSpan.detach();
+                }
+                SseMessageUtils.completeConnection(sessionId);
+            }
+        });
+        return chatRequest.getEmitter();
+    }
+
+    private TraceRunHandle startRagTraceRun(ChatRequest chatRequest, Long userId) {
+        if (!traceProperties.isEnabled()) {
+            return null;
+        }
+
+        String traceId = UUID.randomUUID().toString().replace("-", "");
+        long startMillis = System.currentTimeMillis();
+        TraceRun run = new TraceRun();
+        run.setTraceId(traceId);
+        run.setTraceName(RagTraceNodeTypes.TRACE_NAME_RAG_CHAT);
+        run.setBusinessType(RagTraceNodeTypes.BUSINESS_TYPE_RAG_CHAT);
+        run.setBusinessId(chatRequest.getSessionId() == null ? null : chatRequest.getSessionId().toString());
+        run.setUserId(userId);
+        run.setTenantId(safeGetTenantId());
+        run.setStatus(TraceConstants.STATUS_RUNNING);
+        run.setStartTime(new Date(startMillis));
+        run.setMetadata(RagTracePayloadBuilder.chatRequestSummary(chatRequest));
+
+        try {
+            traceRecordService.startRun(run);
+        } catch (Exception e) {
+            log.warn("写入 RAG chat trace run 失败，traceId={}", traceId, e);
+        }
+        return new TraceRunHandle(traceId, startMillis, run.getBusinessId(), run.getTenantId());
+    }
+
+    private TraceScope openTraceScope(TraceRunHandle traceRun, Long userId) {
+        if (traceRun == null) {
+            return null;
+        }
+        return TraceContext.begin(traceRun.traceId, RagTraceNodeTypes.BUSINESS_TYPE_RAG_CHAT,
+            traceRun.businessId, userId, traceRun.tenantId);
+    }
+
+    private TraceStreamSpan startLlmCallSpan(TraceRunHandle traceRun, ChatRequest chatRequest,
+                                             String methodName) {
+        if (traceRun == null || StringUtils.isBlank(TraceContext.getTraceId())) {
+            return null;
+        }
+
+        String nodeId = UUID.randomUUID().toString().replace("-", "");
+        long startMillis = System.currentTimeMillis();
+        TraceNode node = new TraceNode();
+        node.setTraceId(traceRun.traceId);
+        node.setNodeId(nodeId);
+        node.setParentNodeId(TraceContext.currentNodeId());
+        node.setDepth(TraceContext.depth());
+        node.setNodeName("llm-call");
+        node.setNodeType(RagTraceNodeTypes.NODE_LLM_CALL);
+        node.setClassName(ChatServiceFacade.class.getName());
+        node.setMethodName(methodName);
+        node.setStatus(TraceConstants.STATUS_RUNNING);
+        node.setStartTime(new Date(startMillis));
+        node.setInputPayload(RagTracePayloadBuilder.streamInputSummary(chatRequest));
+
+        try {
+            traceRecordService.startNode(node);
+            TraceContext.pushNode(nodeId);
+            return new DefaultTraceStreamSpan(traceRecordService, traceProperties, traceRun.traceId, nodeId, startMillis);
+        } catch (Exception e) {
+            log.warn("写入 LLM trace 节点失败，traceId={}, nodeId={}", traceRun.traceId, nodeId, e);
+            return null;
+        }
+    }
+
+    private void finishTraceRun(TraceRunHandle traceRun, String status, Throwable error) {
+        if (traceRun == null || !traceRun.finished.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            traceRecordService.finishRun(traceRun.traceId, status, TracePayloadUtils.error(error, traceProperties),
+                new Date(), System.currentTimeMillis() - traceRun.startMillis);
+        } catch (Exception e) {
+            log.warn("结束 RAG chat trace run 失败，traceId={}", traceRun.traceId, e);
+        }
+    }
+
+    private String safeGetTenantId() {
+        try {
+            return LoginHelper.getTenantId();
+        } catch (Exception e) {
+            log.warn("获取 trace tenantId 失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static final class TraceRunHandle {
+
+        private final String traceId;
+        private final long startMillis;
+        private final String businessId;
+        private final String tenantId;
+        private final AtomicBoolean finished = new AtomicBoolean(false);
+
+        private TraceRunHandle(String traceId, long startMillis, String businessId, String tenantId) {
+            this.traceId = traceId;
+            this.startMillis = startMillis;
+            this.businessId = businessId;
+            this.tenantId = tenantId;
+        }
+    }
+
+    /**
+     * 兜底 MCP 工具装配（无智能体时使用，保留原有 3 个硬编码客户端逻辑）
+     *
+     * @param sessionId 会话ID，用于 MCP 工具事件按会话推送 SSE
+     */
+    private ToolProvider buildDefaultMcpToolProvider(String sessionId) {
+        String npxCommand = resolveNpxCommand();
+        McpTransport playwrightTransport = new StdioMcpTransport.Builder()
+            .command(List.of(npxCommand, "-y", "@playwright/mcp@latest"))
+            .logEvents(true)
+            .build();
+        McpClient playwrightMcpClient = new DefaultMcpClient.Builder()
+            .transport(playwrightTransport)
+            .listener(new MyMcpClientListener(sessionId))
+            .build();
+
+        String userDir = System.getProperty("user.dir");
+        McpTransport filesystemTransport = new StdioMcpTransport.Builder()
+            .command(List.of(npxCommand, "-y",
+                "@modelcontextprotocol/server-filesystem", userDir))
+            .logEvents(true)
+            .build();
+        McpClient filesystemMcpClient = new DefaultMcpClient.Builder()
+            .transport(filesystemTransport)
+            .listener(new MyMcpClientListener(sessionId))
+            .build();
+
+        return McpToolProvider.builder()
+            .mcpClients(List.of(playwrightMcpClient, filesystemMcpClient))
+            .build();
+    }
+
+    private String resolveNpxCommand() {
+        String configured = System.getProperty("mcp.npx.command");
+        if (StringUtils.isNotBlank(configured)) return configured;
+        String fromEnv = System.getenv("MCP_NPX_COMMAND");
+        if (StringUtils.isNotBlank(fromEnv)) return fromEnv;
+        return System.getProperty("os.name", "").toLowerCase().contains("win") ? "npx.cmd" : "npx";
+    }
+
+    /**
+     * 装配磁盘 ShellSkills：智能体勾选了技能名时按名过滤，否则加载全部。
+     * 无 skills 时返回 null（调用方据此跳过 SkillsAgent 的 toolProvider 注入）
+     */
+    private ShellSkills buildShellSkills(AgentVo agentVo) {
+        java.nio.file.Path skillsPath = SkillsPathResolver.resolveSkillsPath();
+        List<FileSystemSkill> skillsList = FileSystemSkillLoader.loadSkills(skillsPath);
+        if (skillsList == null || skillsList.isEmpty()) {
+            return null;
+        }
+        if (agentVo != null && agentVo.getSkillNames() != null && !agentVo.getSkillNames().isEmpty()) {
+            skillsList = skillsList.stream()
+                .filter(s -> agentVo.getSkillNames().contains(s.name()))
+                .toList();
+            if (skillsList.isEmpty()) {
+                return null;
+            }
+        }
+        return ShellSkills.from(skillsList);
+    }
+
+    /**
+     * 智能体对话下的输入增强：智能体绑定知识库时，对原始 content 做多知识库 RAG 增强。
+     * 无知识库时原样返回 content。
+     */
+    private String augmentAgentInput(ChatRequest chatRequest, AgentVo agentVo) {
+        String content = chatRequest.getContent();
+        List<Long> knowledgeIds = collectKnowledgeIds(chatRequest, agentVo);
+        if (knowledgeIds == null || knowledgeIds.isEmpty()) {
+            return content;
+        }
+        try {
+            RetrievalAugmentor augmentor = buildMultiKnowledgeAugmentor(knowledgeIds);
+            if (augmentor == null) {
+                return content;
+            }
+            UserMessage userMessage = UserMessage.userMessage(content);
+            Metadata metadata = Metadata.from(userMessage, chatRequest.getSessionId(), new ArrayList<>());
+            AugmentationResult result = augmentor.augment(new AugmentationRequest(userMessage, metadata));
+            ChatMessage augmented = result.chatMessage();
+            return augmented instanceof UserMessage ? ((UserMessage) augmented).singleText() : content;
+        } catch (Exception e) {
+            log.warn("智能体对话 RAG 增强失败，回退原始输入: {}", e.getMessage());
+            return content;
+        }
+    }
+
+    /**
+     * 支持外部 handler 的对话接口（跨模块调用）
+     * 同时发送到 SSE 和外部 handler
+     *
+     * @param chatRequest     聊天请求
+     * @param externalHandler 外部响应处理器（可为 null）
+     */
+    @Override
+    public void chat(ChatRequest chatRequest, StreamingChatResponseHandler externalHandler) {
+        // 1. 根据模型名称查询完整配置
+        ChatModelVo chatModelVo = chatModelService.selectModelByName(chatRequest.getModel());
+        if (chatModelVo == null) {
+            throw new IllegalArgumentException("模型不存在: " + chatRequest.getModel());
+        }
+
+        log.info("跨模块调用 - 经 Python 模型网关执行, 模型: {}", chatRequest.getModel());
+
+        // 4. 获取用户信息
+        Long userId = LoginHelper.getUserId();
+
+        // 5. 建立 SSE 连接（用于前端监听，按会话隔离）
+        // 工作流调用时(externalHandler 非空), SSE 连接由工作流引擎创建并持有(WorkflowStarter#streaming),
+        // connect 为替换语义(关闭同键旧连接), 此处重连会掐断工作流连接, 必须跳过
+        if (externalHandler == null) {
+            sseEmitterManager.connect(String.valueOf(chatRequest.getSessionId()));
+        }
+
+        // 保存用户消息
+        chatMessageService.saveChatMessage(userId, chatRequest.getSessionId(), chatRequest.getContent(), RoleType.USER.getName(), chatRequest.getModel());
+
+        // 6. 创建组合 handler：同时发送到 SSE 和外部 handler
+        StreamingChatResponseHandler combinedHandler = createCombinedHandler(String.valueOf(chatRequest.getSessionId()), externalHandler);
+
+        // 7. 发起对话
+        pythonModelGateway.stream(
+            chatRequest.getModel(), List.of(UserMessage.from(chatRequest.getContent())),
+            Boolean.TRUE.equals(chatRequest.getEnableThinking()), 4096, 0.35, combinedHandler
+        );
+    }
+
+    /**
+     * 实现接口默认方法 - 不带 handler 的调用
+     */
+    @Override
+    public SseEmitter chat(ChatRequest chatRequest) {
+        return sseChat(chatRequest);
+    }
+
+
+    /**
+     * 创建或获取聊天内存实例（缓存机制）
+     * 同一个会话ID会返回同一个内存实例，避免重复创建和消息丢失
+     *
+     * @param memoryId 内存ID（会话ID）
+     * @return MessageWindowChatMemory实例
+     */
+    private MessageWindowChatMemory createChatMemory(Object memoryId) {
+        // 先从缓存中获取
+        return memoryCache.computeIfAbsent(memoryId, key -> {
+            try {
+                PersistentChatMemoryStore store = new PersistentChatMemoryStore(chatMessageService);
+                return MessageWindowChatMemory.builder()
+                    .id(memoryId)
+                    .maxMessages(DEFAULT_MAX_MESSAGES)
+                    .chatMemoryStore(store)
+                    .build();
+            } catch (Exception e) {
+                log.warn("创建聊天内存失败: {}", e.getMessage());
+                return null;
+            }
+        });
+    }
+
+
+    /**
+     * 构建上下文消息列表
+     * 消息顺序：系统提示词 → 历史消息 → 当前用户消息（确保 AI 正确理解对话上下文）
+     *
+     * @param chatRequest 聊天请求
+     * @param agentVo     智能体配置（可为 null）
+     * @return 上下文消息列表
+     */
+    private List<ChatMessage> buildContextMessages(ChatRequest chatRequest, AgentVo agentVo) {
+        List<ChatMessage> messages = new ArrayList<>();
+
+        // 0. 智能体自定义系统提示词（普通对话今天无 SystemMessage，这里新增注入点）
+        if (agentVo != null && StringUtils.isNotBlank(agentVo.getSystemPrompt())) {
+            messages.add(SystemMessage.from(agentVo.getSystemPrompt()));
+        }
+
+        // 1. 从数据库查询历史对话消息（放在前面）。会话中途切换模型时不携带
+        // 旧模型上下文，避免新模型沿用旧模型的身份、结论和回答风格。
+        if (chatRequest.getSessionId() != null) {
+            List<ChatMessage> historicalMessages = loadCurrentModelHistory(chatRequest);
+            if (!historicalMessages.isEmpty()) {
+                messages.addAll(historicalMessages);
+                log.debug("已加载模型 {} 的 {} 条历史消息用于会话 {}",
+                    chatRequest.getModel(), historicalMessages.size(), chatRequest.getSessionId());
+            }
+        }
+
+        // 2. 添加当前用户消息（放在最后；RAG 增强在 handleAgentChat 中统一执行，避免重复检索）
+        messages.add(buildCurrentUserMessage(chatRequest, chatRequest.getContent()));
+
+        return messages;
+    }
+
+    private List<ChatMessage> loadCurrentModelHistory(ChatRequest chatRequest) {
+        if (chatRequest.getSessionId() == null || StringUtils.isBlank(chatRequest.getModel())) {
+            return List.of();
+        }
+        ChatMessageBo query = new ChatMessageBo();
+        query.setSessionId(chatRequest.getSessionId());
+        List<ChatMessageVo> history = chatMessageService.queryList(query);
+        if (history == null || history.isEmpty()) {
+            return List.of();
+        }
+
+        List<ChatMessage> currentModelHistory = new ArrayList<>();
+        for (int i = history.size() - 1; i >= 0; i--) {
+            ChatMessageVo item = history.get(i);
+            if (!StringUtils.equals(item.getModelName(), chatRequest.getModel())) {
+                break;
+            }
+            ChatMessage message = toLangChainMessage(item);
+            if (message != null) {
+                currentModelHistory.add(0, message);
+            }
+            if (currentModelHistory.size() >= DEFAULT_MAX_MESSAGES) {
+                break;
+            }
+        }
+        return currentModelHistory;
+    }
+
+    private ChatMessage toLangChainMessage(ChatMessageVo item) {
+        String content = StringUtils.defaultString(item.getContent());
+        if (RoleType.USER.getName().equals(item.getRole())) {
+            return UserMessage.from(content);
+        }
+        if (RoleType.ASSISTANT.getName().equals(item.getRole())) {
+            return AiMessage.from(content);
+        }
+        if (RoleType.SYSTEM.getName().equals(item.getRole())) {
+            return SystemMessage.from(content);
+        }
+        return null;
+    }
+
+    /**
+     * 构建普通对话消息。保留历史上下文，并在请求指定知识库时仅增强当前用户消息。
+     */
+    private List<ChatMessage> buildModelChatMessages(ChatRequest chatRequest) {
+        List<ChatMessage> messages = new ArrayList<>(chatRequest.getContextMessages());
+        String augmentedInput = augmentAgentInput(chatRequest, null);
+        int lastIndex = messages.size() - 1;
+        if (lastIndex >= 0 && messages.get(lastIndex) instanceof UserMessage) {
+            messages.set(lastIndex, buildCurrentUserMessage(chatRequest, augmentedInput));
+        }
+        return messages;
+    }
+
+    /**
+     * 构造本轮用户消息。附件存在时显式要求模型以本轮附件为准，避免被历史财报上下文带偏。
+     */
+    private UserMessage buildCurrentUserMessage(ChatRequest chatRequest, String text) {
+        if (!hasAnyAttachments(chatRequest)) {
+            return UserMessage.userMessage(text);
+        }
+        List<dev.langchain4j.data.message.Content> contents = new ArrayList<>();
+        String attachmentInstruction = "当前消息包含新上传的附件。请优先理解这些附件并回答本轮问题；"
+            + "除非用户明确要求，否则不要把历史消息中的财报或其他文件当作当前附件内容。\n\n";
+        StringBuilder textContent = new StringBuilder(attachmentInstruction).append(text);
+        if (StringUtils.isNotBlank(chatRequest.getAttachmentContext())) {
+            textContent.append("\n\n以下是服务端从本轮附件提取的内容：")
+                .append(chatRequest.getAttachmentContext());
+        }
+        if (StringUtils.isNotBlank(chatRequest.getImageContext())) {
+            textContent.append("\n\n以下是服务端视觉模型或 OCR 对本轮图片的识别结果：")
+                .append(chatRequest.getImageContext());
+        }
+        contents.add(TextContent.from(textContent.toString()));
+        if (supportsNativeMultimodal(chatRequest) && chatRequest.getImages() != null) {
+            for (ChatImageInput image : chatRequest.getImages()) {
+                contents.add(ImageContent.from(
+                    image.getBase64Data(),
+                    image.getMimeType(),
+                    ImageContent.DetailLevel.HIGH
+                ));
+            }
+        }
+        if (supportsNativeMultimodal(chatRequest) && chatRequest.getFiles() != null) {
+            for (ChatFileInput file : chatRequest.getFiles()) {
+                String mimeType = StringUtils.lowerCase(StringUtils.trimToEmpty(file.getMimeType()));
+                if (mimeType.startsWith("audio/")) {
+                    contents.add(AudioContent.from(file.getBase64Data(), mimeType));
+                } else if (mimeType.startsWith("video/")) {
+                    contents.add(VideoContent.from(file.getBase64Data(), mimeType));
+                }
+            }
+        }
+        return UserMessage.userMessage(contents);
+    }
+
+    private boolean hasChatImages(ChatRequest chatRequest) {
+        return chatRequest.getImages() != null && !chatRequest.getImages().isEmpty();
+    }
+
+    private boolean hasChatFiles(ChatRequest chatRequest) {
+        return chatRequest.getFiles() != null && !chatRequest.getFiles().isEmpty();
+    }
+
+    private boolean hasAnyAttachments(ChatRequest chatRequest) {
+        return hasChatImages(chatRequest)
+            || hasChatFiles(chatRequest)
+            || StringUtils.isNotBlank(chatRequest.getDocumentId());
+    }
+
+    private boolean hasNativeMediaFiles(ChatRequest chatRequest) {
+        if (!hasChatFiles(chatRequest)) {
+            return false;
+        }
+        return chatRequest.getFiles().stream().anyMatch(file -> {
+            String mimeType = file == null ? "" : StringUtils.lowerCase(StringUtils.trimToEmpty(file.getMimeType()));
+            return mimeType.startsWith("audio/") || mimeType.startsWith("video/");
+        });
+    }
+
+    /** DeepSeek Chat 当前只接受 text content；图片等先转成文本上下文再由所选 DeepSeek 回答。 */
+    private boolean supportsNativeMultimodal(ChatRequest chatRequest) {
+        String modelName = StringUtils.lowerCase(StringUtils.trimToEmpty(chatRequest.getModel()));
+        String provider = chatRequest.getChatModelVo() == null
+            ? ""
+            : StringUtils.lowerCase(StringUtils.trimToEmpty(chatRequest.getChatModelVo().getProviderCode()));
+        return !"deepseek".equals(provider) && !modelName.contains("deepseek");
+    }
+
+    /**
+     * 限制本轮图片体积和格式，避免超大 JSON 请求占满内存或进入模型调用。
+     */
+    private void validateChatImages(ChatRequest chatRequest) {
+        if (!hasChatImages(chatRequest)) {
+            return;
+        }
+        if (chatRequest.getImages().size() > MAX_CHAT_IMAGES) {
+            throw new IllegalArgumentException("每次最多上传 " + MAX_CHAT_IMAGES + " 张图片");
+        }
+        for (ChatImageInput image : chatRequest.getImages()) {
+            if (image == null || StringUtils.isBlank(image.getBase64Data())) {
+                throw new IllegalArgumentException("上传图片内容为空");
+            }
+            String mimeType = StringUtils.lowerCase(StringUtils.trim(image.getMimeType()));
+            if (!SUPPORTED_IMAGE_MIME_TYPES.contains(mimeType)) {
+                throw new IllegalArgumentException("暂不支持该图片格式: " + image.getMimeType());
+            }
+            if (image.getBase64Data().length() > MAX_IMAGE_BASE64_LENGTH) {
+                throw new IllegalArgumentException("单张图片过大，请压缩到 8MB 以内");
+            }
+            try {
+                Base64.getDecoder().decode(image.getBase64Data());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("上传图片编码无效: " + StringUtils.defaultIfBlank(image.getName(), "未命名图片"));
+            }
+            image.setMimeType(mimeType);
+        }
+    }
+
+    private void validateChatFiles(ChatRequest chatRequest) {
+        if (!hasChatFiles(chatRequest)) {
+            return;
+        }
+        if (chatRequest.getFiles().size() > MAX_CHAT_FILES) {
+            throw new IllegalArgumentException("每次最多上传 " + MAX_CHAT_FILES + " 个普通文件");
+        }
+        int totalLength = 0;
+        for (ChatFileInput file : chatRequest.getFiles()) {
+            if (file == null || StringUtils.isBlank(file.getBase64Data())) {
+                throw new IllegalArgumentException("上传文件内容为空");
+            }
+            int length = file.getBase64Data().length();
+            if (length > MAX_FILE_BASE64_LENGTH) {
+                throw new IllegalArgumentException("文件过大，请将 "
+                    + StringUtils.defaultIfBlank(file.getName(), "未命名文件") + " 压缩到 25MB 以内");
+            }
+            totalLength += length;
+            if (totalLength > MAX_TOTAL_FILE_BASE64_LENGTH) {
+                throw new IllegalArgumentException("本轮附件总大小超过 40MB，请分批发送");
+            }
+            try {
+                Base64.getDecoder().decode(file.getBase64Data());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("上传文件编码无效: "
+                    + StringUtils.defaultIfBlank(file.getName(), "未命名文件"));
+            }
+            file.setMimeType(StringUtils.defaultIfBlank(file.getMimeType(), "application/octet-stream").toLowerCase());
+        }
+    }
+
+    /**
+     * 将上下文消息格式化为多轮对话文本（供只接受 String 输入的 Supervisor 使用）。
+     * 跳过 SystemMessage（系统提示词单独前置）与最后一条当前用户消息（单独做 RAG 增强后拼接）。
+     */
+    private String formatHistoryMessages(List<ChatMessage> contextMessages, String currentContent) {
+        if (contextMessages == null || contextMessages.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        int limit = contextMessages.size();
+        // 最后一条是当前用户消息，不纳入历史（避免与增强后的输入重复）
+        if (limit > 0 && contextMessages.get(limit - 1) instanceof UserMessage) {
+            limit--;
+        }
+        for (int i = 0; i < limit; i++) {
+            ChatMessage msg = contextMessages.get(i);
+            if (msg instanceof UserMessage userMsg) {
+                sb.append("用户: ").append(userMsg.singleText()).append("\n");
+            } else if (msg instanceof AiMessage aiMsg) {
+                sb.append("助手: ").append(aiMsg.text()).append("\n");
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    /**
+     * 汇总本次对话要检索的知识库ID列表：智能体绑定的 knowledgeIds 优先，回退到请求的 knowledgeId
+     */
+    private List<Long> collectKnowledgeIds(ChatRequest chatRequest, AgentVo agentVo) {
+        if (agentVo != null && agentVo.getKnowledgeIds() != null && !agentVo.getKnowledgeIds().isEmpty()) {
+            return agentVo.getKnowledgeIds();
+        }
+        if (StringUtils.isNotBlank(chatRequest.getKnowledgeId())) {
+            try {
+                return List.of(Long.valueOf(chatRequest.getKnowledgeId()));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * 构建多知识库复合检索增强器。
+     * 单知识库直接用 DefaultRetrievalAugmentor + CustomVectorRetriever；
+     * 多知识库用一个复合 ContentRetriever 合并各库检索结果。
+     */
+    private RetrievalAugmentor buildMultiKnowledgeAugmentor(List<Long> knowledgeIds) {
+        if (knowledgeIds == null || knowledgeIds.isEmpty()) {
+            return null;
+        }
+        List<ContentRetriever> retrievers = new ArrayList<>();
+        for (Long kid : knowledgeIds) {
+            try {
+                KnowledgeInfoVo kb = knowledgeInfoService.queryById(kid);
+                if (kb == null) {
+                    continue;
+                }
+                ChatModelVo embModel = chatModelService.selectModelByName(kb.getEmbeddingModel());
+                if (embModel == null) {
+                    log.warn("知识库向量模型未配置或不存在: kid={}, embeddingModel={}", kid, kb.getEmbeddingModel());
+                    continue;
+                }
+                retrievers.add(new CustomVectorRetriever(knowledgeRetrievalService, kb, embModel));
+            } catch (Exception e) {
+                log.warn("构建知识库检索器失败: kid={}, err={}", kid, e.getMessage());
+            }
+        }
+        if (retrievers.isEmpty()) {
+            return null;
+        }
+        // 单库直接返回；多库用复合检索器
+        ContentRetriever composite = retrievers.size() == 1
+            ? retrievers.get(0)
+            : new CompositeContentRetriever(retrievers);
+        return DefaultRetrievalAugmentor.builder()
+            .contentRetriever(composite)
+            .build();
+    }
+
+    /**
+     * 复合内容检索器：对多个知识库检索器并发查询并合并结果
+     */
+    private static class CompositeContentRetriever implements ContentRetriever {
+        private final List<ContentRetriever> delegates;
+
+        CompositeContentRetriever(List<ContentRetriever> delegates) {
+            this.delegates = delegates;
+        }
+
+        @Override
+        public List<Content> retrieve(Query query) {
+            List<CompletableFuture<List<Content>>> futures = delegates.stream()
+                    .map(r -> CompletableFuture.supplyAsync(() -> {
+                        try {
+                            List<Content> part = r.retrieve(query);
+                            return part == null ? List.<Content>of() : part;
+                        } catch (Exception e) {
+                            log.warn("复合检索子检索器异常: {}", e.getMessage());
+                            return List.<Content>of();
+                        }
+                    })).toList();
+            Map<String, Content> unique = new LinkedHashMap<>();
+            for (CompletableFuture<List<Content>> future : futures) {
+                for (Content content : future.join()) {
+                    String key = content.textSegment().metadata().getString("kid") + "|"
+                            + content.textSegment().metadata().getString("docId") + "|"
+                            + content.textSegment().metadata().getString("fid");
+                    if (key.endsWith("null|null|null")) key = content.textSegment().text();
+                    unique.putIfAbsent(key, content);
+                }
+            }
+            List<Content> bounded = new ArrayList<>();
+            int chars = 0;
+            for (Content content : unique.values()) {
+                int next = content.textSegment().text().length();
+                if (bounded.size() >= 20 || chars + next > 24000) break;
+                bounded.add(content);
+                chars += next;
+            }
+            return bounded;
+        }
+    }
+
+    /**
+     * 构建向量查询参数
+     */
+    private QueryVectorBo buildQueryVectorBo(ChatRequest chatRequest, KnowledgeInfoVo knowledgeInfoVo,
+                                             ChatModelVo chatModel) {
+        QueryVectorBo queryVectorBo = new QueryVectorBo();
+        queryVectorBo.setQuery(chatRequest.getContent());
+        queryVectorBo.setKid(chatRequest.getKnowledgeId());
+        queryVectorBo.setApiKey(chatModel.getApiKey());
+        queryVectorBo.setBaseUrl(chatModel.getApiHost());
+        queryVectorBo.setVectorModelName(knowledgeInfoVo.getVectorModel());
+        queryVectorBo.setEmbeddingModelName(knowledgeInfoVo.getEmbeddingModel());
+        queryVectorBo.setMaxResults(knowledgeInfoVo.getRetrieveLimit());
+
+        // 设置重排序参数
+        queryVectorBo.setEnableRerank(knowledgeInfoVo.getEnableRerank() != null && knowledgeInfoVo.getEnableRerank() == 1);
+        queryVectorBo.setRerankModelName(knowledgeInfoVo.getRerankModel());
+        queryVectorBo.setRerankTopN(knowledgeInfoVo.getRerankTopN());
+        queryVectorBo.setRerankScoreThreshold(knowledgeInfoVo.getRerankScoreThreshold());
+
+        return queryVectorBo;
+    }
+
+    /**
+     * 普通对话响应处理器：推送流式内容、保存助手消息并结束链路追踪。
+     */
+    private StreamingChatResponseHandler createModelChatResponseHandler(ChatRequest chatRequest,
+                                                                         TraceRunHandle traceRun,
+                                                                         TraceStreamSpan llmSpan) {
+        String sessionId = String.valueOf(chatRequest.getSessionId());
+        return new StreamingChatResponseHandler() {
+
+            private final StringBuilder messageBuffer = new StringBuilder();
+
+            @Override
+            public void onPartialResponse(String partialResponse) {
+                messageBuffer.append(partialResponse);
+                SseMessageUtils.sendContent(sessionId, partialResponse);
+            }
+
+            @Override
+            public void onPartialThinking(PartialThinking partialThinking) {
+                SseMessageUtils.sendReasoning(sessionId, partialThinking.text());
+            }
+
+            @Override
+            public void onCompleteResponse(ChatResponse completeResponse) {
+                try {
+                    String fullMessage = messageBuffer.toString();
+                    if (StringUtils.isNotBlank(fullMessage)) {
+                        chatMessageService.saveChatMessage(
+                            chatRequest.getUserId(),
+                            chatRequest.getSessionId(),
+                            fullMessage,
+                            RoleType.ASSISTANT.getName(),
+                            chatRequest.getModel()
+                        );
+                    } else {
+                        log.warn("普通对话返回空消息,会话:{}", chatRequest.getSessionId());
+                    }
+                    if (llmSpan != null) {
+                        llmSpan.finishSuccess(RagTracePayloadBuilder.streamOutputSummary(fullMessage.length()));
+                    }
+                    finishTraceRun(traceRun, TraceConstants.STATUS_SUCCESS, null);
+                    SseMessageUtils.sendDone(sessionId);
+                } catch (Exception e) {
+                    if (llmSpan != null) {
+                        llmSpan.finishError(e);
+                    }
+                    finishTraceRun(traceRun, TraceConstants.STATUS_ERROR, e);
+                    SseMessageUtils.sendError(sessionId, e.getMessage());
+                    log.error("普通对话完成处理失败", e);
+                } finally {
+                    if (llmSpan != null) {
+                        llmSpan.detach();
+                    }
+                    SseMessageUtils.completeConnection(sessionId);
+                }
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                if (llmSpan != null) {
+                    llmSpan.finishError(error);
+                    llmSpan.detach();
+                }
+                finishTraceRun(traceRun, TraceConstants.STATUS_ERROR, error);
+                SseMessageUtils.sendError(sessionId, error.getMessage());
+                SseMessageUtils.completeConnection(sessionId);
+                log.error("普通对话流式响应失败", error);
+            }
+        };
+    }
+
+    /**
+     * 创建组合响应处理器 - 同时发送到 SSE 和外部 handler
+     *
+     * @param sessionId       会话ID（SSE 按会话隔离推送）
+     * @param externalHandler 外部响应处理器（可为 null）
+     * @return 组合的流式响应处理器
+     */
+    protected StreamingChatResponseHandler createCombinedHandler(String sessionId,
+                                                                  StreamingChatResponseHandler externalHandler) {
+        return new StreamingChatResponseHandler() {
+
+            private final StringBuilder messageBuffer = new StringBuilder();
+
+            @SneakyThrows
+            @Override
+            public void onPartialResponse(String partialResponse) {
+                // 1. 追加到缓冲区
+                messageBuffer.append(partialResponse);
+
+                // 2. 发送内容事件到 SSE（前端可通过 SSE 监听）
+                // 工作流调用时连接归工作流引擎所有, token 由引擎以 [NODE_CHUNK_] 事件推送, 不走聊天协议
+                if (externalHandler == null) {
+                    SseMessageUtils.sendContent(sessionId, partialResponse);
+                }
+
+                // 3. 转发给外部 handler（Workflow 等模块可处理）
+                if (externalHandler != null) {
+                    externalHandler.onPartialResponse(partialResponse);
+                }
+            }
+
+            @Override
+            public void onPartialThinking(PartialThinking partialThinking) {
+                // 发送推理内容到 SSE（前端通过 reasoning 事件监听）, 工作流调用时不发送
+                if (externalHandler == null) {
+                    SseMessageUtils.sendReasoning(sessionId, partialThinking.text());
+                }
+
+                // 转发给外部 handler
+                if (externalHandler != null) {
+                    externalHandler.onPartialThinking(partialThinking);
+                }
+            }
+
+            @Override
+            public void onCompleteResponse(ChatResponse completeResponse) {
+                try {
+                    // 1&2. 发送完成事件并关闭 SSE 连接
+                    // 工作流调用时流程可能还有后续节点, 连接关闭由工作流引擎统一负责, 此处不能关闭
+                    if (externalHandler == null) {
+                        SseMessageUtils.sendDone(sessionId);
+                        SseMessageUtils.completeConnection(sessionId);
+                    }
+
+                    // 3. 转发给外部 handler
+                    if (externalHandler != null) {
+                        externalHandler.onCompleteResponse(completeResponse);
+                    }
+                } catch (Exception e) {
+                    log.error("完成响应时出错: {}", e.getMessage(), e);
+                }
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                // 发送错误事件（工作流调用时由工作流引擎统一上报）
+                if (externalHandler == null) {
+                    SseMessageUtils.sendError(sessionId, error.getMessage());
+                }
+                log.error("流式响应错误: {}", error.getMessage(), error);
+
+                // 转发给外部 handler
+                if (externalHandler != null) {
+                    externalHandler.onError(error);
+                }
+            }
+        };
+    }
+}

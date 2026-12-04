@@ -1,0 +1,26 @@
+{
+  "active_prompt_ids": {
+    "ANALYSIS": "gp-nine-dimension-standard",
+    "INTENT_ROUTER": "financial-report-intent-router"
+  },
+  "prompts": [
+    {
+      "prompt_id": "gp-nine-dimension-standard",
+      "name": "GP产业基金视角-财报多维分析智能体系统提示词",
+      "description": "产业基金GP投前尽调、投后风险跟踪与投资价值判断使用的全局系统提示词；分析维度由Skill编排独立管理。",
+      "prompt_type": "ANALYSIS",
+      "file": "gp-nine-dimension-standard.md",
+      "created_at": "2026-08-14 10:00:00",
+      "updated_at": "2026-08-17 12:34:14"
+    },
+    {
+      "prompt_id": "financial-report-intent-router",
+      "name": "聊天文档财报意图识别",
+      "description": "判断用户是要求财报分析、普通文档问答、普通聊天，还是需要进一步确认。",
+      "prompt_type": "INTENT_ROUTER",
+      "file": "financial-report-intent-router.md",
+      "created_at": "2026-08-16 10:00:00",
+      "updated_at": "2026-08-16 21:30:59"
+    }
+  ]
+}

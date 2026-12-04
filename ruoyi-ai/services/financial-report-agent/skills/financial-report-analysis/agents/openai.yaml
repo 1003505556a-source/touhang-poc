@@ -1,0 +1,4 @@
+interface:
+  display_name: "产业基金财报分析"
+  short_description: "编排九个财报与GP业务分析技能，生成带页码证据及投资研判的报告"
+  default_prompt: "使用 $financial-report-analysis 编排九个独立维度技能，分析上传财报并生成带证据引用的产业基金 GP 报告。"

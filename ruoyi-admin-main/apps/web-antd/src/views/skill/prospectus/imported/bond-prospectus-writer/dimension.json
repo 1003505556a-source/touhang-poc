@@ -1,0 +1,56 @@
+{
+  "skill_name": "bond-prospectus-writer",
+  "id": "bond-prospectus-writer",
+  "order": 7,
+  "title": "债券募集说明书重点章节撰写",
+  "purpose": "依据上期模板和当期底稿撰写第二、五、六、七章，核对跨章数据。",
+  "page_keywords": [
+    "风险提示",
+    "主营业务",
+    "财务状况",
+    "资信状况"
+  ],
+  "trigger_keywords": [
+    "债券募集说明书重点章节撰写",
+    "风险提示",
+    "主营业务",
+    "财务状况",
+    "资信状况"
+  ],
+  "scope": [
+    "债券募集说明书重点章节撰写"
+  ],
+  "evidence_sources": [
+    "审计报告",
+    "借款担保台账",
+    "债券清单",
+    "土地开发底稿"
+  ],
+  "metrics": [
+    "营业收入",
+    "毛利率",
+    "有息债务",
+    "债券余额"
+  ],
+  "formulas": [
+    "毛利润＝营业收入－营业成本",
+    "毛利率＝毛利润／营业收入×100%"
+  ],
+  "required_outputs": [
+    "指定范围的撰写或复核结果",
+    "底稿来源定位"
+  ],
+  "output_checks": [
+    "核对披露期间与主体口径",
+    "核对关键字段的底稿依据"
+  ],
+  "resources": [
+    "references/00-数据来源清单.md",
+    "references/01-第二章-风险提示.md",
+    "references/02-第五章-主营业务.md",
+    "references/03-第六章-财务状况.md",
+    "references/04-第七章-资信状况.md",
+    "references/05-校验清单.md",
+    "方法论说明.md"
+  ]
+}

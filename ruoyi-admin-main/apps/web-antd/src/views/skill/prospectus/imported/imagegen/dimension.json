@@ -1,0 +1,48 @@
+{
+  "skill_name": "imagegen",
+  "id": "imagegen",
+  "order": 14,
+  "title": "图像生成与编辑",
+  "purpose": "按提示词和参考图生成、修改或导出位图素材。",
+  "page_keywords": [
+    "提示词",
+    "参考图",
+    "透明背景",
+    "位图"
+  ],
+  "trigger_keywords": [
+    "图像生成与编辑",
+    "提示词",
+    "参考图",
+    "透明背景",
+    "位图"
+  ],
+  "scope": [
+    "图像生成与编辑"
+  ],
+  "evidence_sources": [
+    "图像说明",
+    "参考图"
+  ],
+  "metrics": [],
+  "formulas": [],
+  "required_outputs": [
+    "图像素材"
+  ],
+  "output_checks": [
+    "按原始执行说明核对输出内容"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "assets/imagegen-small.svg",
+    "assets/imagegen.png",
+    "LICENSE.txt",
+    "references/cli.md",
+    "references/codex-network.md",
+    "references/image-api.md",
+    "references/prompting.md",
+    "references/sample-prompts.md",
+    "scripts/image_gen.py",
+    "scripts/remove_chroma_key.py"
+  ]
+}

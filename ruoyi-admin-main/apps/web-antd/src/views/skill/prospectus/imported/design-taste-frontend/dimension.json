@@ -1,0 +1,39 @@
+{
+  "skill_name": "design-taste-frontend",
+  "id": "design-taste-frontend",
+  "order": 12,
+  "title": "前端视觉设计",
+  "purpose": "根据页面目标、品牌与内容层次设计落地页、作品集和应用界面。",
+  "page_keywords": [
+    "排版",
+    "配色",
+    "留白",
+    "组件",
+    "响应式布局"
+  ],
+  "trigger_keywords": [
+    "前端视觉设计",
+    "排版",
+    "配色",
+    "留白",
+    "组件",
+    "响应式布局"
+  ],
+  "scope": [
+    "前端视觉设计"
+  ],
+  "evidence_sources": [
+    "设计简报",
+    "现有设计系统"
+  ],
+  "metrics": [],
+  "formulas": [],
+  "required_outputs": [
+    "页面设计",
+    "响应式界面"
+  ],
+  "output_checks": [
+    "按原始执行说明核对输出内容"
+  ],
+  "resources": []
+}

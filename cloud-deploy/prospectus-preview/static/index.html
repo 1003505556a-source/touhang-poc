@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>募集撰写 · 财务报表复核</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand"><span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i></span>募集撰写工作台</div>
+      <a href="http://127.0.0.1:5666/" class="back">返回管理端 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p class="issuer">宁海县城投集团有限公司</p>
+        <h1 id="title">第六章财务报表复核</h1>
+        <p class="intro-note">核对六张主报表的重点科目，确认后导出 Word 复核稿。</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="button secondary" id="extract">提取主报表</button>
+        <button type="button" class="button primary" id="export" disabled>导出 Word</button>
+      </div>
+    </section>
+    <p id="notice" role="status" class="notice" hidden></p>
+    <section id="waiting" class="waiting panel" aria-live="polite">
+      <h2 id="waiting-title">正在检查本地底稿</h2>
+      <p id="waiting-text">准备载入三份财务报表。</p>
+      <progress id="progress" hidden></progress>
+    </section>
+    <div id="workspace" hidden>
+      <section class="summary" aria-label="复核进度">
+        <div><span>OCR 候选金额</span><strong id="candidate-count">0</strong></div>
+        <div><span>已复核</span><strong id="approved-count">0</strong></div>
+        <div><span>待复核</span><strong id="pending-count">0</strong></div>
+      </section>
+      <div class="workbench">
+        <aside class="panel navigator" aria-label="报表目录">
+          <h2>主报表</h2>
+          <nav id="tables"></nav>
+        </aside>
+        <section class="panel statement" aria-labelledby="table-title">
+          <div class="panel-heading">
+            <div><p class="table-number" id="table-number"></p><h2 id="table-title"></h2></div>
+            <p class="unit">单位：人民币元</p>
+          </div>
+          <div class="table-scroll"><table id="financial-table"></table></div>
+          <div id="equations" class="equations" hidden></div>
+          <p class="table-tip">点选金额可回看原页。导出时，未确认的金额会标为「待复核」。</p>
+        </section>
+        <aside class="panel inspector" aria-labelledby="evidence-title">
+          <div class="panel-heading">
+            <div><p class="table-number">原文复核</p><h2 id="evidence-title">选择一项金额</h2></div>
+          </div>
+          <div id="selection" hidden>
+            <p id="source-file" class="source-file"></p>
+            <div class="page-bar">
+              <button class="plain-button" type="button" id="prev" aria-label="上一页">←</button>
+              <span id="page-label"></span>
+              <button class="plain-button" type="button" id="next" aria-label="下一页">→</button>
+              <a id="open-page" target="_blank" rel="noopener">打开原图 ↗</a>
+            </div>
+            <div class="viewer" id="viewer">
+              <div class="page-image"><img id="source-image" alt="财务报表原文页"><div id="marker" hidden></div></div>
+            </div>
+            <p id="ocr-note" class="ocr-note"></p>
+            <form id="review-form">
+              <label for="amount">按原文确认金额（元）</label>
+              <input id="amount" type="text" autocomplete="off" inputmode="decimal" maxlength="24" placeholder="输入原文金额">
+              <div class="review-actions">
+                <button class="button primary" type="submit">确认金额</button>
+                <button class="button secondary" type="button" id="undo" hidden>撤销确认</button>
+              </div>
+              <p class="form-error" id="form-error" role="alert" hidden></p>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

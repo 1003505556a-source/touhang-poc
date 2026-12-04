@@ -1,0 +1,43 @@
+{
+  "skill_name": "skill-creator",
+  "id": "skill-creator",
+  "order": 18,
+  "title": "Skill 创建与维护",
+  "purpose": "将工作流程和领域知识整理为可复用的 Skill 包。",
+  "page_keywords": [
+    "技能说明",
+    "工作流程",
+    "参考资料"
+  ],
+  "trigger_keywords": [
+    "Skill 创建与维护",
+    "技能说明",
+    "工作流程",
+    "参考资料"
+  ],
+  "scope": [
+    "Skill 创建与维护"
+  ],
+  "evidence_sources": [
+    "使用场景",
+    "示例输入"
+  ],
+  "metrics": [],
+  "formulas": [],
+  "required_outputs": [
+    "Skill包"
+  ],
+  "output_checks": [
+    "按原始执行说明核对输出内容"
+  ],
+  "resources": [
+    "agents/openai.yaml",
+    "assets/skill-creator-small.svg",
+    "assets/skill-creator.png",
+    "license.txt",
+    "references/openai_yaml.md",
+    "scripts/generate_openai_yaml.py",
+    "scripts/init_skill.py",
+    "scripts/quick_validate.py"
+  ]
+}

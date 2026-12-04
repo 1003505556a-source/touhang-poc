@@ -1,0 +1,4 @@
+interface:
+  display_name: "财报现金流与结构"
+  short_description: "分析现金流质量、扩产融资、有息负债与净现金，评估自主造血能力"
+  default_prompt: "使用 $financial-report-cash-structure 计算净现比、有息负债与净现金储备。"

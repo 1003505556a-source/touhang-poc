@@ -1,0 +1,236 @@
+2026-08-14 14:48:10 [background-preinit] INFO  o.h.validator.internal.util.Version - HV000001: Hibernate Validator 8.0.3.Final
+2026-08-14 14:48:10 [main] INFO  org.ruoyi.RuoYiAIApplication - Starting RuoYiAIApplication using Java 17.0.20 with PID 35068 (/Users/jiangzhilong/IdeaProjects/ruoyi/ruoyi-ai/ruoyi-admin/target/classes started by jiangzhilong in /Users/jiangzhilong/IdeaProjects/ruoyi)
+2026-08-14 14:48:10 [main] INFO  org.ruoyi.RuoYiAIApplication - The following 1 profile is active: "dev"
+2026-08-14 14:48:11 [main] INFO  o.r.config.MapperConflictResolver - Found mapper bean: chatMessageBoToChatMessageMapperImpl -> org.ruoyi.common.chat.domain.bo.chat.ChatMessageBoToChatMessageMapperImpl
+2026-08-14 14:48:11 [main] WARN  o.s.c.a.ConfigurationClassPostProcessor - Cannot enhance @Configuration bean definition 'mapperConflictResolver' since its singleton instance has been created too early. The typical cause is a non-static @Bean method with a BeanDefinitionRegistryPostProcessor return type: Consider declaring such methods as 'static' and/or marking the containing configuration class as 'proxyBeanMethods=false'.
+2026-08-14 14:48:12 [main] INFO  io.undertow.servlet - Initializing Spring embedded WebApplicationContext
+2026-08-14 14:48:12 [main] INFO  com.zaxxer.hikari.HikariDataSource - master - Starting...
+2026-08-14 14:48:12 [main] INFO  com.zaxxer.hikari.pool.HikariPool - master - Added connection com.mysql.cj.jdbc.ConnectionImpl@589a82af
+2026-08-14 14:48:12 [main] INFO  com.zaxxer.hikari.HikariDataSource - master - Start completed.
+2026-08-14 14:48:12 [main] INFO  c.b.d.d.DynamicRoutingDataSource - dynamic-datasource - add a datasource named [master] success
+2026-08-14 14:48:12 [main] INFO  c.b.d.d.DynamicRoutingDataSource - dynamic-datasource initial loaded [1] datasource,primary datasource named [master]
+2026-08-14 14:48:13 [main] INFO  o.r.common.redis.config.RedisConfig - 初始化 redis 配置
+2026-08-14 14:48:13 [main] INFO  org.redisson.Version - Redisson 3.51.0
+2026-08-14 14:48:13 [main] WARN  i.n.r.d.DnsServerAddressStreamProviders - Can not find io.netty.resolver.dns.macos.MacOSDnsServerAddressStreamProvider in the classpath, fallback to system defaults. This may result in incorrect DNS resolutions on MacOS. Check whether you have a dependency on 'io.netty:netty-resolver-dns-native-macos'
+2026-08-14 14:48:13 [redisson-netty-1-6] INFO  o.r.connection.ConnectionsHolder - 1 connections initialized for localhost/127.0.0.1:6379
+2026-08-14 14:48:13 [redisson-netty-1-4] INFO  o.r.connection.ConnectionsHolder - 8 connections initialized for localhost/127.0.0.1:6379
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 开始注册内置工具，发现 9 个工具提供者
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: execute_sql_query (执行SQL查询) - 原始类: org.ruoyi.agent.tool.ExecuteSqlQueryTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: query_all_tables (查询所有表) - 原始类: org.ruoyi.agent.tool.QueryAllTablesTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: query_table_schema (查询表结构) - 原始类: org.ruoyi.agent.tool.QueryTableSchemaTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: delete_file (删除文件) - 原始类: org.ruoyi.mcp.tools.DeleteFileTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: edit_file (编辑文件) - 原始类: org.ruoyi.mcp.tools.EditFileTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: execute_command (执行命令) - 原始类: org.ruoyi.mcp.tools.ExecuteCommandTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: list_directory (列出目录) - 原始类: org.ruoyi.mcp.tools.ListDirectoryTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: read_file (读取文件) - 原始类: org.ruoyi.mcp.tools.ReadFileTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 注册内置工具: write_file (写入文件) - 原始类: org.ruoyi.mcp.tools.WriteFileTool
+2026-08-14 14:48:13 [main] INFO  o.r.m.s.core.BuiltinToolRegistry - 内置工具注册完成，共 9 个工具
+2026-08-14 14:48:14 [main] INFO  o.r.o.LangChain4jObservabilityConfig - 正在注册 LangChain4j AI Service 事件监听器...
+2026-08-14 14:48:14 [main] INFO  o.r.o.LangChain4jObservabilityConfig - LangChain4j AI Service 事件监听器注册完成
+2026-08-14 14:48:14 [main] INFO  o.r.f.VectorStoreStrategyFactory - 向量库策略工厂初始化完成，支持的策略: [qdrant, weaviate, milvus]
+2026-08-14 14:48:14 [main] INFO  o.ruoyi.workflow.config.BeanConfig - Configuration:create objectMapper
+2026-08-14 14:48:15 [main] INFO  o.ruoyi.workflow.config.BeanConfig - Configuration:create restTemplate
+2026-08-14 14:48:15 [main] INFO  o.ruoyi.workflow.config.BeanConfig - mainExecutor,processorsNum:10
+2026-08-14 14:48:15 [main] INFO  o.ruoyi.workflow.config.BeanConfig - imagesExecutor corePoolSize:10,maxPoolSize:20
+2026-08-14 14:48:15 [main] INFO  c.b.m.e.s.MybatisPlusApplicationContextAware - Register ApplicationContext instances org.springframework.boot.web.servlet.context.AnnotationConfigServletWebServerApplicationContext@6fd1660
+2026-08-14 14:48:19 [main] INFO  o.d.w.p.modes.sb.config.BeanConfig - 【warm-flow】，加载完成
+2026-08-14 14:48:19 [main] INFO  io.undertow - starting server: Undertow - 2.3.20.Final
+2026-08-14 14:48:19 [main] INFO  org.xnio - XNIO version 3.8.16.Final
+2026-08-14 14:48:19 [main] INFO  org.xnio.nio - XNIO NIO Implementation Version 3.8.16.Final
+2026-08-14 14:48:19 [main] INFO  org.jboss.threads - JBoss Threads version 3.7.0.Final
+2026-08-14 14:48:19 [main] INFO  o.r.agent.manager.TableSchemaManager - Initializing database schema cache...
+2026-08-14 14:48:19 [main] WARN  o.r.agent.manager.TableSchemaManager - AGENT_ALLOWED_TABLES not configured
+2026-08-14 14:48:19 [main] INFO  o.r.agent.manager.TableSchemaManager - Schema cache initialized with 0 tables
+2026-08-14 14:48:19 [main] INFO  org.ruoyi.RuoYiAIApplication - Started RuoYiAIApplication in 9.8 seconds (process running for 11.127)
+2026-08-14 14:48:19 [main] INFO  o.r.c.sse.listener.SseTopicListener - 初始化SSE主题订阅监听器成功
+2026-08-14 14:48:19 [main] INFO  o.r.config.mcp.SystemToolInitializer - 开始同步系统内置工具到数据库...
+2026-08-14 14:48:19 [main] INFO  o.r.config.mcp.SystemToolInitializer - 系统内置工具同步完成: 新增 0 个, 已存在 9 个
+2026-08-14 14:48:20 [main] INFO  o.r.s.runner.SystemApplicationRunner - 初始化OSS配置成功
+2026-08-14 14:48:20 [RMI TCP Connection(3)-127.0.0.1] INFO  io.undertow.servlet - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-08-14 14:48:43 [XNIO-1 task-2] ERROR o.r.c.s.h.SaTokenExceptionHandler - 请求地址'/system/user/getInfo',认证失败'token 已被冻结：eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJsb2dpbiIsImxvZ2luSWQiOiJzeXNfdXNlcjoxIiwicm5TdHIiOiJxWE9OamYxQnVtU2xFakFjNG55MWhRNmFHMGJHQTVscCIsImNsaWVudGlkIjoiZTVjZDdlNDg5MWJmOTVkMWQxOTIwNmNlMjRhN2IzMmUiLCJ0ZW5hbnRJZCI6IjAwMDAwMCIsInVzZXJJZCI6MSwidXNlck5hbWUiOiJhZG1pbiIsImRlcHRJZCI6MTAzLCJkZXB0TmFtZSI6IueglOWPkemDqOmXqCIsImRlcHRDYXRlZ29yeSI6IiJ9.ajdvPirxxPVaM9QBwAN_KDQ1eea9j-wUQRL1Yubp0LQ',无法访问系统资源
+2026-08-14 14:48:43 [XNIO-1 task-4] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /resource/sse/close],无参数
+2026-08-14 14:48:43 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[POST /auth/logout],无参数
+2026-08-14 14:48:43 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[POST /auth/logout],耗时:[1]毫秒
+2026-08-14 14:48:43 [XNIO-1 task-4] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /resource/sse/close],耗时:[257]毫秒
+2026-08-14 14:48:43 [XNIO-1 task-4] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /auth/code],无参数
+2026-08-14 14:48:43 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /auth/tenant/list],无参数
+2026-08-14 14:48:43 [XNIO-1 task-3] INFO  o.r.c.r.aspectj.RateLimiterAspect - 限制令牌 => 20, 剩余令牌 => 19, 缓存key => 'global:rate_limit:/auth/tenant/list:127.0.0.1:'
+2026-08-14 14:48:43 [XNIO-1 task-4] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /auth/code],耗时:[17]毫秒
+2026-08-14 14:48:43 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /auth/tenant/list],耗时:[41]毫秒
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[POST /auth/login],参数类型[json],参数:[{"tenantId":"000000","username":"admin","password":"admin123","grantType":"password","clientId":"e5cd7e4891bf95d1d19206ce24a7b32e"}]
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  org.ruoyi.controller.AuthController - 登录请求 - clientId: e5cd7e4891bf95d1d19206ce24a7b32e, grantType: password
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  org.ruoyi.controller.AuthController - 查询客户端结果 - client: SysClientVo(id=1, clientId=e5cd7e4891bf95d1d19206ce24a7b32e, clientKey=pc, clientSecret=pc123, grantTypeList=null, grantType=password,social, deviceType=pc, activeTimeout=1800, timeout=604800, status=0), grantType: password,social
+2026-08-14 14:48:45 [async-1] INFO  o.r.s.s.i.SysLogininforServiceImpl - [127.0.0.1]内网IP[admin][Success][登录成功]
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.s.listener.UserActionListener - user doLogin, userId:sys_user:1, token:eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJsb2dpbiIsImxvZ2luSWQiOiJzeXNfdXNlcjoxIiwicm5TdHIiOiJtMnVJdEpyNDhWQ09pQnRGYURadjJwZklZRDJ4OGE3TiIsImNsaWVudGlkIjoiZTVjZDdlNDg5MWJmOTVkMWQxOTIwNmNlMjRhN2IzMmUiLCJ0ZW5hbnRJZCI6IjAwMDAwMCIsInVzZXJJZCI6MSwidXNlck5hbWUiOiJhZG1pbiIsImRlcHRJZCI6MTAzLCJkZXB0TmFtZSI6IueglOWPkemDqOmXqCIsImRlcHRDYXRlZ29yeSI6IiJ9.RTt6HnYFfSQmFBt0FCZoWO8RoBj48HZ3UZD6ljpgi_8
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.s.listener.UserActionListener - user doLogout, userId:sys_user:1, token:eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJsb2dpbiIsImxvZ2luSWQiOiJzeXNfdXNlcjoxIiwicm5TdHIiOiJYWWpqNlZBYUd2T256MWQ5TWZrcm9VODY5RExxaHJsZSIsImNsaWVudGlkIjoiZTVjZDdlNDg5MWJmOTVkMWQxOTIwNmNlMjRhN2IzMmUiLCJ0ZW5hbnRJZCI6IjAwMDAwMCIsInVzZXJJZCI6MSwidXNlck5hbWUiOiJhZG1pbiIsImRlcHRJZCI6MTAzLCJkZXB0TmFtZSI6IueglOWPkemDqOmXqCIsImRlcHRDYXRlZ29yeSI6IiJ9.D5PyXC6d_HNPgiA-ALCHi20IRNgz7ZkzBlLdwq1l4N4
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[POST /auth/login],耗时:[162]毫秒
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/user/getInfo],无参数
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/user/getInfo],耗时:[30]毫秒
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/menu/getRouters],无参数
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/menu/getRouters],耗时:[15]毫秒
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /auth/tenant/list],无参数
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.r.aspectj.RateLimiterAspect - 限制令牌 => 20, 剩余令牌 => 18, 缓存key => 'global:rate_limit:/auth/tenant/list:127.0.0.1:'
+2026-08-14 14:48:45 [XNIO-1 task-4] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /resource/sse],参数类型[param],参数:[{"Authorization":["Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJsb2dpbiIsImxvZ2luSWQiOiJzeXNfdXNlcjoxIiwicm5TdHIiOiJtMnVJdEpyNDhWQ09pQnRGYURadjJwZklZRDJ4OGE3TiIsImNsaWVudGlkIjoiZTVjZDdlNDg5MWJmOTVkMWQxOTIwNmNlMjRhN2IzMmUiLCJ0ZW5hbnRJZCI6IjAwMDAwMCIsInVzZXJJZCI6MSwidXNlck5hbWUiOiJhZG1pbiIsImRlcHRJZCI6MTAzLCJkZXB0TmFtZSI6IueglOWPkemDqOmXqCIsImRlcHRDYXRlZ29yeSI6IiJ9.RTt6HnYFfSQmFBt0FCZoWO8RoBj48HZ3UZD6ljpgi_8"],"clientid":["e5cd7e4891bf95d1d19206ce24a7b32e"]}]
+2026-08-14 14:48:45 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /auth/tenant/list],耗时:[29]毫秒
+2026-08-14 14:48:50 [schedule-pool-1] INFO  o.r.c.sse.core.SseEmitterManager - SSE发送主题订阅消息topic:global:sse session:null session keys:[1] message:欢迎登录ruoyi-ai后台管理系统
+2026-08-14 14:48:50 [redisson-3-2] INFO  o.r.c.sse.listener.SseTopicListener - SSE主题订阅收到消息session:null session keys=[1] message=欢迎登录ruoyi-ai后台管理系统
+2026-08-14 14:48:51 [XNIO-1 task-4] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/provider/list],参数类型[param],参数:[{"pageSize":["999"],"pageNum":["1"]}]
+2026-08-14 14:48:51 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/model/list],参数类型[param],参数:[{"pageSize":["10"],"pageNum":["1"]}]
+2026-08-14 14:48:51 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/model/list],耗时:[28]毫秒
+2026-08-14 14:48:51 [XNIO-1 task-4] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/provider/list],耗时:[31]毫秒
+2026-08-14 14:48:51 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/dict/data/type/chat_model_category],无参数
+2026-08-14 14:48:51 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/dict/data/type/chat_model_category],耗时:[9]毫秒
+2026-08-14 14:49:00 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/model/2000585866022060003],无参数
+2026-08-14 14:49:00 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/model/2000585866022060003],耗时:[13]毫秒
+2026-08-14 14:49:08 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/model/2007528268536287233],无参数
+2026-08-14 14:49:08 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/model/2007528268536287233],耗时:[6]毫秒
+2026-08-14 14:49:21 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/message/list],参数类型[param],参数:[{"pageSize":["10"],"pageNum":["1"]}]
+2026-08-14 14:49:21 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/message/list],耗时:[15]毫秒
+2026-08-14 14:49:22 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /system/info/list],参数类型[param],参数:[{"pageSize":["10"],"pageNum":["1"]}]
+2026-08-14 14:49:22 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /system/info/list],耗时:[20]毫秒
+2026-08-14 14:49:33 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]开始请求 => URL[GET /prompt/financial-report/list],无参数
+2026-08-14 14:49:33 [XNIO-1 task-3] ERROR o.r.s.f.FinancialReportPromptService - 财报 Prompt 查询失败
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "http://127.0.0.1:8000/api/admin/financial-report-prompts": Connection refused
+	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.createResourceAccessException(DefaultRestClient.java:704)
+	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchangeInternal(DefaultRestClient.java:589)
+	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchange(DefaultRestClient.java:540)
+	at org.springframework.web.client.RestClient$RequestHeadersSpec.exchange(RestClient.java:680)
+	at org.springframework.web.client.DefaultRestClient$DefaultResponseSpec.executeAndExtract(DefaultRestClient.java:821)
+	at org.springframework.web.client.DefaultRestClient$DefaultResponseSpec.body(DefaultRestClient.java:757)
+	at org.ruoyi.service.financialreport.FinancialReportPromptService.lambda$list$0(FinancialReportPromptService.java:40)
+	at org.ruoyi.service.financialreport.FinancialReportPromptService.request(FinancialReportPromptService.java:83)
+	at org.ruoyi.service.financialreport.FinancialReportPromptService.list(FinancialReportPromptService.java:40)
+	at org.ruoyi.controller.financialreport.FinancialReportPromptController.list(FinancialReportPromptController.java:37)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:360)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:196)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:163)
+	at org.springframework.validation.beanvalidation.MethodValidationInterceptor.invoke(MethodValidationInterceptor.java:172)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
+	at org.springframework.aop.aspectj.MethodInvocationProceedingJoinPoint.proceed(MethodInvocationProceedingJoinPoint.java:89)
+	at org.ruoyi.common.web.aspectj.DemoAspect.around(DemoAspect.java:41)
+	at jdk.internal.reflect.GeneratedMethodAccessor120.invoke(Unknown Source)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.springframework.aop.aspectj.AbstractAspectJAdvice.invokeAdviceMethodWithGivenArgs(AbstractAspectJAdvice.java:649)
+	at org.springframework.aop.aspectj.AbstractAspectJAdvice.invokeAdviceMethod(AbstractAspectJAdvice.java:631)
+	at org.springframework.aop.aspectj.AspectJAroundAdvice.invoke(AspectJAroundAdvice.java:71)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
+	at org.springframework.aop.interceptor.ExposeInvocationInterceptor.invoke(ExposeInvocationInterceptor.java:97)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
+	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:728)
+	at org.ruoyi.controller.financialreport.FinancialReportPromptController$$SpringCGLIB$$0.list(<generated>)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258)
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191)
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118)
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991)
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896)
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87)
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089)
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979)
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014)
+	at org.springframework.web.servlet.FrameworkServlet.doGet(FrameworkServlet.java:903)
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:527)
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885)
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:614)
+	at io.undertow.servlet.handlers.ServletHandler.handleRequest(ServletHandler.java:74)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:129)
+	at org.springframework.web.filter.CorsFilter.doFilterInternal(CorsFilter.java:91)
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at org.ruoyi.common.web.filter.RepeatableFilter.doFilter(RepeatableFilter.java:30)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at cn.dev33.satoken.filter.SaServletFilter.doFilter(SaServletFilter.java:143)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at cn.dev33.satoken.filter.SaFirewallCheckFilterForJakartaServlet.doFilter(SaFirewallCheckFilterForJakartaServlet.java:69)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at cn.dev33.satoken.filter.SaTokenCorsFilterForJakartaServlet.doFilter(SaTokenCorsFilterForJakartaServlet.java:52)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at cn.dev33.satoken.filter.SaTokenContextFilterForJakartaServlet.doFilter(SaTokenContextFilterForJakartaServlet.java:40)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100)
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93)
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at org.ruoyi.common.web.filter.XssFilter.doFilter(XssFilter.java:38)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at org.springframework.web.filter.ServerHttpObservationFilter.doFilterInternal(ServerHttpObservationFilter.java:110)
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201)
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+	at io.undertow.servlet.core.ManagedFilter.doFilter(ManagedFilter.java:67)
+	at io.undertow.servlet.handlers.FilterHandler$FilterChainImpl.doFilter(FilterHandler.java:131)
+	at io.undertow.servlet.handlers.FilterHandler.handleRequest(FilterHandler.java:84)
+	at io.undertow.servlet.handlers.security.ServletSecurityRoleHandler.handleRequest(ServletSecurityRoleHandler.java:62)
+	at io.undertow.servlet.handlers.ServletChain$1.handleRequest(ServletChain.java:68)
+	at io.undertow.servlet.handlers.ServletDispatchingHandler.handleRequest(ServletDispatchingHandler.java:36)
+	at io.undertow.servlet.handlers.RedirectDirHandler.handleRequest(RedirectDirHandler.java:68)
+	at io.undertow.servlet.handlers.security.SSLInformationAssociationHandler.handleRequest(SSLInformationAssociationHandler.java:117)
+	at io.undertow.servlet.handlers.security.ServletAuthenticationCallHandler.handleRequest(ServletAuthenticationCallHandler.java:57)
+	at io.undertow.server.handlers.PredicateHandler.handleRequest(PredicateHandler.java:43)
+	at io.undertow.security.handlers.AbstractConfidentialityHandler.handleRequest(AbstractConfidentialityHandler.java:46)
+	at io.undertow.servlet.handlers.security.ServletConfidentialityConstraintHandler.handleRequest(ServletConfidentialityConstraintHandler.java:64)
+	at io.undertow.security.handlers.AuthenticationMechanismsHandler.handleRequest(AuthenticationMechanismsHandler.java:60)
+	at io.undertow.servlet.handlers.security.CachedAuthenticatedSessionHandler.handleRequest(CachedAuthenticatedSessionHandler.java:75)
+	at io.undertow.security.handlers.AbstractSecurityContextAssociationHandler.handleRequest(AbstractSecurityContextAssociationHandler.java:43)
+	at io.undertow.server.handlers.PredicateHandler.handleRequest(PredicateHandler.java:43)
+	at io.undertow.servlet.handlers.SendErrorPageHandler.handleRequest(SendErrorPageHandler.java:52)
+	at io.undertow.server.handlers.PredicateHandler.handleRequest(PredicateHandler.java:43)
+	at io.undertow.servlet.handlers.ServletInitialHandler.handleFirstRequest(ServletInitialHandler.java:271)
+	at io.undertow.servlet.handlers.ServletInitialHandler$1.call(ServletInitialHandler.java:130)
+	at io.undertow.servlet.handlers.ServletInitialHandler$1.call(ServletInitialHandler.java:127)
+	at io.undertow.servlet.core.ServletRequestContextThreadSetupAction$1.call(ServletRequestContextThreadSetupAction.java:48)
+	at io.undertow.servlet.core.ContextClassLoaderSetupAction$1.call(ContextClassLoaderSetupAction.java:43)
+	at io.undertow.servlet.handlers.ServletInitialHandler.dispatchRequest(ServletInitialHandler.java:251)
+	at io.undertow.servlet.handlers.ServletInitialHandler.lambda$new$1(ServletInitialHandler.java:99)
+	at io.undertow.server.Connectors.executeRootHandler(Connectors.java:395)
+	at io.undertow.server.HttpServerExchange$1.run(HttpServerExchange.java:900)
+	at org.jboss.threads.ContextHandler$1.runWith(ContextHandler.java:18)
+	at org.jboss.threads.EnhancedQueueExecutor$Task.doRunWith(EnhancedQueueExecutor.java:2691)
+	at org.jboss.threads.EnhancedQueueExecutor$Task.run(EnhancedQueueExecutor.java:2670)
+	at org.jboss.threads.EnhancedQueueExecutor$ThreadBody.run(EnhancedQueueExecutor.java:1615)
+	at org.xnio.XnioWorker$WorkerThreadFactory$1$1.run(XnioWorker.java:1282)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+Caused by: java.net.ConnectException: Connection refused
+	at java.base/sun.nio.ch.Net.pollConnect(Native Method)
+	at java.base/sun.nio.ch.Net.pollConnectNow(Net.java:684)
+	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(NioSocketImpl.java:554)
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:602)
+	at java.base/java.net.Socket.connect(Socket.java:633)
+	at java.base/sun.net.NetworkClient.doConnect(NetworkClient.java:178)
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:533)
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:638)
+	at java.base/sun.net.www.http.HttpClient.<init>(HttpClient.java:283)
+	at java.base/sun.net.www.http.HttpClient.New(HttpClient.java:386)
+	at java.base/sun.net.www.http.HttpClient.New(HttpClient.java:408)
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getNewHttpClient(HttpURLConnection.java:1329)
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect0(HttpURLConnection.java:1262)
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect(HttpURLConnection.java:1148)
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.connect(HttpURLConnection.java:1077)
+	at org.springframework.http.client.SimpleClientHttpRequest.executeInternal(SimpleClientHttpRequest.java:79)
+	at org.springframework.http.client.AbstractStreamingClientHttpRequest.executeInternal(AbstractStreamingClientHttpRequest.java:88)
+	at org.springframework.http.client.AbstractClientHttpRequest.execute(AbstractClientHttpRequest.java:81)
+	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchangeInternal(DefaultRestClient.java:583)
+	... 118 common frames omitted
+2026-08-14 14:49:33 [XNIO-1 task-3] ERROR o.r.c.w.h.GlobalExceptionHandler - 财报智能体不可用，请确认 Python 服务已启动：I/O error on GET request for "http://127.0.0.1:8000/api/admin/financial-report-prompts": Connection refused
+2026-08-14 14:49:33 [XNIO-1 task-3] INFO  o.r.c.w.i.PlusWebInvokeTimeInterceptor - [PLUS]结束请求 => URL[GET /prompt/financial-report/list],耗时:[11]毫秒
